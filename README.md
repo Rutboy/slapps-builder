@@ -46,5 +46,7 @@ pnpm test:static
 - [Дорожная карта](docs/ROADMAP.md)
 - [Модель безопасности](docs/SECURITY.md)
 - [Выбор Open Builder и результаты проверок](docs/decisions/0001-open-builder-foundation.md)
+- [Оригинальные отчёты этапа 1](docs/reports/stage-01/SUMMARY.md)
+- [Проверка консолидации этапа 1.1](docs/reports/stage-01.1.md)
 
 Унаследованные возможности описаны в [руководстве Open Builder](docs/user-guide.md), [истории изменений upstream](CHANGELOG.md) и [инструкциях для контрибьюторов](CONTRIBUTING.md). [简体中文](README.zh-CN.md)

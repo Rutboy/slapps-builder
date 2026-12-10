@@ -30,3 +30,5 @@ flowchart LR
 Статический редактор подключает CodeMirror напрямую, а предпросмотр исполняет исходники через Static Runtime. Статический путь не вызывает Sandpack для предпросмотра и Nodebox для сборки пользовательского проекта. Общие ветки шаблонов, Design и сборочного экспорта сохраняют связи с этими пакетами.
 
 В проверке сборки этапа 1.1 просмотрено 129 карт JavaScript. `vendor-sandpack-Bf9UGXjy.js` занимает 121 571 байт. Карта содержит Sandpack React и Nodebox. Обычные `CodeViewer`, `MobilePreview` и `SandpackListener` в картах отсутствуют. Отдельный `preview-evidence` содержит upstream Design Preview Bridge. При холодном открытии собранного интерфейса, проверке стартового счётчика и открытии редактора Edge запросил `StaticCodeViewer`. Запросы к `vendor-sandpack`, `preview-evidence` и внешним origin в этом сценарии отсутствовали.
+
+Исходное описание реализации и результаты анализа сборки сохранены в отчётах этапа 1. [Архитектура этапа 1](reports/stage-01/ARCHITECTURE.md) · [Зависимости этапа 1](reports/stage-01/DEPENDENCIES.md)
