@@ -1,14 +1,14 @@
 export const zh = {
   app: {
     loading: "加载中...",
-    startBuilding: "使用 slapps 构建项目",
+    startBuilding: "使用 slapps builder 构建项目",
     startBuildingDesc:
       "在左侧对话框中描述你想要创建的应用，AI 将为你生成完整的项目代码。",
     startBuildingDescTablet:
       "在下方对话框中描述你想要创建的应用，AI 将为你生成完整的项目代码。",
-    resources: "slapps 资源",
+    resources: "slapps builder 资源",
     officialWebsite: "Open Builder 上游",
-    openSourceProject: "slapps GitHub 仓库",
+    openSourceProject: "slapps builder GitHub 仓库",
   },
   approvals: {
     registryHeader: "组件来源",
@@ -83,7 +83,7 @@ export const zh = {
       copyFailed: "无法复制配置命令，请手动复制后重试。",
       piSetupHint: "请先启动 pi，再运行 /login 配置模型服务商。",
       missingEnvironmentHint:
-        "本应用未收到 CLI 配置所需的环境变量 {variables}。请从已导出该变量的终端启动 Open Builder，或将其加入登录环境，然后重新检测。",
+        "本应用未收到 CLI 配置所需的环境变量 {variables}。请从已导出该变量的终端启动 slapps builder，或将其加入登录环境，然后重新检测。",
       preferenceReplaced: "{provider} 不再提供 {previous}，已切换为 {next}。",
       builtinSearchBlocked:
         "所选本地 CLI 不提供原生联网搜索。开始本次 turn 前，请改选 Tavily、Firecrawl、Exa 或停用联网搜索。",
@@ -107,10 +107,10 @@ export const zh = {
       lastChecked: "最近检测",
       dataNotice: "数据与费用",
       cloudNotice:
-        "本地 CLI 仍可能联网，并消耗所选模型服务商的订阅或 API 额度。提示词、附件和工具结果会交给该 CLI；Open Builder 仅在检测或启动 CLI 时读取受支持的服务商配置，不保存或显示 CLI 凭据。",
+        "本地 CLI 仍可能联网，并消耗所选模型服务商的订阅或 API 额度。提示词、附件和工具结果会交给该 CLI；slapps builder 仅在检测或启动 CLI 时读取受支持的服务商配置，不保存或显示 CLI 凭据。",
       desktopOnly: "本地 CLI 仅在桌面端可用",
       desktopOnlyDesc:
-        "请切换回 API，或在支持本地代理的 Open Builder 桌面版中打开此设置。",
+        "请切换回 API，或在支持本地代理的 slapps builder 桌面版中打开此设置。",
       runtimeUnavailable: "本地 CLI 代理只能在桌面版中运行。",
       runtimeUnavailableAction:
         "本地 CLI 代理只能在桌面版中运行，请切换回 API。",
@@ -118,7 +118,7 @@ export const zh = {
         title: "{provider} 需要处理",
         hostUnsupported: "当前平台无法运行本地 CLI，但所选服务商仍视为已配置。",
         setupRequired:
-          "该 CLI 仍需完成服务商配置。你可以直接发送，Open Builder 会在运行开始时再次验证。",
+          "该 CLI 仍需完成服务商配置。你可以直接发送，slapps builder 会在运行开始时再次验证。",
         notFound: "未找到所选 CLI，请在模型设置中选择程序或重新检测。",
         unavailable:
           "上次检测未能确认该 CLI 可用。你仍可直接发送，或前往设置重新检测。",
@@ -967,8 +967,8 @@ export const zh = {
           runAlreadyActive: "当前对话已在使用同一 CLI 服务商运行。",
           providerApprovalRejected:
             "无界面的 CLI 在服务商授权层拒绝了 Host 工具。",
-          spawnFailed: "Open Builder 无法启动本地 CLI 进程。",
-          inputFailed: "Open Builder 无法将提示词写入本地 CLI。",
+          spawnFailed: "slapps builder 无法启动本地 CLI 进程。",
+          inputFailed: "slapps builder 无法将提示词写入本地 CLI。",
           handshakeFailed: "本地 CLI 未能完成启动握手。",
           sessionUnavailable: "保存的本地 CLI 会话已不可用。",
           toolBridgeFailed: "Host 工具桥接未能完成此次工具调用。",
@@ -984,7 +984,7 @@ export const zh = {
           consumerGone: "页面已停止接收此次本地 CLI 运行。",
           recoveryUncertain:
             "断连前的工具可能已执行，但结果尚未确认。本轮已停止，未重复执行该操作。请检查项目及外部操作结果后继续。",
-          internal: "Open Builder 遇到了本地 CLI 内部运行错误。",
+          internal: "slapps builder 遇到了本地 CLI 内部运行错误。",
         },
       },
     },

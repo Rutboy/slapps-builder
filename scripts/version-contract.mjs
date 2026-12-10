@@ -67,7 +67,7 @@ if (write) {
     files.app,
     `/** Generated from package.json by \`pnpm version:sync\`. */\nexport const APP_VERSION = "${expected}";\n`,
   );
-  console.log(`Synchronized Open Builder version ${expected}.`);
+  console.log(`Synchronized slapps builder version ${expected}.`);
 } else {
   const mismatches = Object.entries(current).filter(
     ([, value]) => value !== expected,

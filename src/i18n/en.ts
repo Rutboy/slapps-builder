@@ -3,14 +3,14 @@ import type { zh } from "./zh";
 export const en: typeof zh = {
   app: {
     loading: "Loading...",
-    startBuilding: "Start building with slapps",
+    startBuilding: "Start building with slapps builder",
     startBuildingDesc:
       "Describe the app you want to create in the left chat box, and AI will generate complete project code for you.",
     startBuildingDescTablet:
       "Describe the app you want to create in the chat panel below, and AI will generate complete project code for you.",
-    resources: "slapps resources",
+    resources: "slapps builder resources",
     officialWebsite: "Open Builder upstream",
-    openSourceProject: "slapps on GitHub",
+    openSourceProject: "slapps builder on GitHub",
   },
   approvals: {
     registryHeader: "Registry origin",
@@ -89,7 +89,7 @@ export const en: typeof zh = {
         "Could not copy the setup command. Copy it manually and retry.",
       piSetupHint: "Start pi, then run /login to configure a provider.",
       missingEnvironmentHint:
-        "This app did not receive {variables}, which the CLI configuration requires. Launch Open Builder from a terminal that exports the missing variable, or add it to your login environment, then rescan.",
+        "This app did not receive {variables}, which the CLI configuration requires. Launch slapps builder from a terminal that exports the missing variable, or add it to your login environment, then rescan.",
       preferenceReplaced:
         "{previous} is no longer offered by {provider}. Switched to {next}.",
       builtinSearchBlocked:
@@ -117,10 +117,10 @@ export const en: typeof zh = {
       lastChecked: "Last checked",
       dataNotice: "Data and billing",
       cloudNotice:
-        "Local CLI may still connect to the selected model provider and consume subscription or API quota. The CLI receives prompts, attachments, and tool results; Open Builder reads only supported provider configuration when detecting or launching the CLI and does not store or display CLI credentials.",
+        "Local CLI may still connect to the selected model provider and consume subscription or API quota. The CLI receives prompts, attachments, and tool results; slapps builder reads only supported provider configuration when detecting or launching the CLI and does not store or display CLI credentials.",
       desktopOnly: "Local CLI is desktop-only",
       desktopOnlyDesc:
-        "Switch back to API or open these settings in an Open Builder desktop build with local-agent support.",
+        "Switch back to API or open these settings in a slapps builder desktop build with local-agent support.",
       runtimeUnavailable:
         "Local CLI agents are available only in the desktop application.",
       runtimeUnavailableAction:
@@ -130,7 +130,7 @@ export const en: typeof zh = {
         hostUnsupported:
           "Local CLI is unavailable on this platform. The selected provider remains configured.",
         setupRequired:
-          "This CLI still needs provider setup. You can send now; Open Builder will verify it again when the run starts.",
+          "This CLI still needs provider setup. You can send now; slapps builder will verify it again when the run starts.",
         notFound:
           "The selected CLI was not found. Choose its program or rescan in settings.",
         unavailable:
@@ -680,7 +680,7 @@ export const en: typeof zh = {
     importer: {
       cancel: "Cancel",
       textHint:
-        "Enter skill metadata and instructions. Open Builder will generate a valid text-only SKILL.md.",
+        "Enter skill metadata and instructions. slapps builder will generate a valid text-only SKILL.md.",
       name: "Name",
       description: "Description",
       instructions: "Instructions",
@@ -1032,9 +1032,9 @@ export const en: typeof zh = {
             "This conversation already has an active run for this CLI provider.",
           providerApprovalRejected:
             "The headless CLI rejected a Host tool at its provider approval layer.",
-          spawnFailed: "Open Builder could not start the local CLI process.",
+          spawnFailed: "slapps builder could not start the local CLI process.",
           inputFailed:
-            "Open Builder could not deliver the prompt to the local CLI.",
+            "slapps builder could not deliver the prompt to the local CLI.",
           handshakeFailed:
             "The local CLI did not complete its startup handshake.",
           sessionUnavailable:
@@ -1055,7 +1055,7 @@ export const en: typeof zh = {
           recoveryUncertain:
             "A tool may have run before the page disconnected, but its result was not confirmed. The task has stopped without repeating it. Check the project and any external effects before continuing.",
           internal:
-            "Open Builder encountered an internal local CLI runtime error.",
+            "slapps builder encountered an internal local CLI runtime error.",
         },
       },
     },

@@ -1,13 +1,13 @@
-# slapps
+# slapps builder
 
-slapps — AI Builder для создания простых персональных веб-приложений и браузерных игр. Цель текущего этапа — локальный Proof of Concept. Каноническая версия находится в форке `Rutboy/slapps`. Основа — Open Builder v2.0.0, ревизия `174bcf7341a65101f7cdc97ff6fd386dd50ade4c`.
+В этом репозитории развивается slapps builder, публичный open-source ИИ-конструктор с локальным статическим профилем. Техническое имя — `slapps-builder`. Основа — [Open Builder v2.0.0](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). Будущая коммерческая платформа slapps и независимая библиотека slapps sdk развиваются как отдельные направления. Публичный форк `Rutboy/slapps-builder` запланирован.
 
 ## Пользовательские приложения и данные
 
 - Использовать HTML, CSS и Vanilla JavaScript, корневой `index.html`, клиентские вычисления и изолированную среду исполнения. Пользовательский серверный код, npm и сборщики исключены.
-- Допускать только разрешённые внешние библиотеки. Текущий профиль исполняет локальные файлы и запрещает внешние подресурсы и сетевые соединения. Собственный open-source SDK запланирован.
+- Допускать только разрешённые внешние библиотеки. Текущий профиль исполняет локальные файлы и запрещает внешние подресурсы и сетевые соединения. Будущий slapps sdk не требуется для текущего профиля.
 - Изолировать пользовательские данные по приложениям и пользователям. Автор управляет исходным кодом, доступ к данным других пользователей исключён.
-- Проектировать облачное хранение через управляемый платформенный API. IndexedDB и localStorage использовать для кеша и временных данных в рамках выбранной модели безопасности. Сейчас IndexedDB используется доверенным интерфейсом для локальных проектов и истории. Платформенное хранилище и пользовательские аккаунты ещё не реализованы.
+- Хранить локальные проекты и историю средствами браузера. Сохранять совместимость ключей IndexedDB, localStorage и форматов проектов. Платформенное хранилище и аккаунты относятся к будущей платформе slapps.
 
 ## Разработка
 
@@ -24,13 +24,13 @@ slapps — AI Builder для создания простых персональ�
 
 ## Устройство и проверка
 
-| Путь | Назначение |
-| --- | --- |
-| `src/components/StaticCodeViewer.tsx`, `src/components/code-viewer/StaticCodeEditor.tsx`, `src/components/code-viewer/StaticPreview.tsx` | Рабочая область, прямое подключение CodeMirror и статический iframe |
-| `src/lib/static-profile.ts`, `src/hooks/useGenerator.ts`, `src/lib/ai/`, `src/lib/tools/` | Профиль, существующий агентный цикл и политика файловых инструментов |
-| `src/store/`, `src/lib/storage/`, `src/lib/project-assets/` | Состояние, локальное хранение, история и ресурсы |
-| `scripts/static-runtime.mjs`, `scripts/static-runtime.test.mjs` | Loopback HTTP Runtime и его тест |
-| `e2e/static-profile.spec.ts`, `e2e/fixtures/static/` | Сквозные сценарии редактора, предпросмотра, импорта, экспорта и агента |
+| Путь                                                                                                                                     | Назначение                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `src/components/StaticCodeViewer.tsx`, `src/components/code-viewer/StaticCodeEditor.tsx`, `src/components/code-viewer/StaticPreview.tsx` | Рабочая область, прямое подключение CodeMirror и статический iframe    |
+| `src/lib/static-profile.ts`, `src/hooks/useGenerator.ts`, `src/lib/ai/`, `src/lib/tools/`                                                | Профиль, существующий агентный цикл и политика файловых инструментов   |
+| `src/store/`, `src/lib/storage/`, `src/lib/project-assets/`                                                                              | Состояние, локальное хранение, история и ресурсы                       |
+| `scripts/static-runtime.mjs`, `scripts/static-runtime.test.mjs`                                                                          | Loopback HTTP Runtime и его тест                                       |
+| `e2e/static-profile.spec.ts`, `e2e/fixtures/static/`                                                                                     | Сквозные сценарии редактора, предпросмотра, импорта, экспорта и агента |
 
 Установка — `pnpm install --frozen-lockfile`. Запуск — `pnpm runtime:static` и `pnpm dev:static` в двух терминалах. Адрес — http://localhost:53193. Проверки — `pnpm typecheck`, `pnpm build:static`, `pnpm test:frontend` и `pnpm test:static` при свободных портах 53193 и 53194. Для браузерных тестов нужен Microsoft Edge. Команды и отличия от стандартного профиля приведены в [README](README.md) и [архитектуре](docs/ARCHITECTURE.md).
 

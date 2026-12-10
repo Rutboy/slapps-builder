@@ -1,6 +1,6 @@
-# 0001. Основа slapps — Open Builder
+# 0001. Основа slapps builder — Open Builder
 
-Решение принято. slapps развивается как форк Open Builder v2.0.0 от `174bcf7341a65101f7cdc97ff6fd386dd50ade4c`. Коммит `f91320d` реализовал статический профиль, `a8b357a` зафиксировал результаты первого этапа. Сравнение проводилось с Lovable Lite на `0b227c082153251eea14fec3df6c45b95bb29b12`. [Ревизия Open Builder](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c) · [Ревизия Lovable Lite](https://github.com/Divyanshu9822/lovable-lite/tree/0b227c082153251eea14fec3df6c45b95bb29b12)
+Решение принято. slapps builder основан на Open Builder v2.0.0, ревизия `174bcf7341a65101f7cdc97ff6fd386dd50ade4c`. Коммит `f91320d` реализовал статический профиль, `a8b357a` зафиксировал результаты первого этапа. Сравнение проводилось с Lovable Lite на `0b227c082153251eea14fec3df6c45b95bb29b12`. [Ревизия Open Builder](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c) · [Ревизия Lovable Lite](https://github.com/Divyanshu9822/lovable-lite/tree/0b227c082153251eea14fec3df6c45b95bb29b12)
 
 ## Выбор основы
 

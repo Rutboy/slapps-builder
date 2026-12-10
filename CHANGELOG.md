@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Open Builder are documented in this file.
+This file records changes to slapps builder and preserves the inherited Open Builder release notes.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and versioning adheres to [Semantic Versioning](https://semver.org/).
 
@@ -9,6 +9,14 @@ Tagged versions use their Git tag date. Versions 1.4.0 through 1.7.0 were not ta
 ---
 
 ## [Unreleased]
+
+### slapps builder
+
+- Added the experimental static profile with the loopback runtime, direct CodeMirror editing, ZIP and folder import, source ZIP export, local snapshots, and a file-scoped model agent.
+- Consolidated the Stage 1 results and prepared the `slapps-builder` repository and product branding.
+- Added bilingual setup documentation, contribution and security policies, and third-party notices. Distribution workflows require the repository variable `SLAPPS_BUILDER_DISTRIBUTION_APPROVED`.
+
+### Inherited Open Builder changes
 
 ### Fixed
 

@@ -5,6 +5,7 @@ on:
 
 jobs:
   build-ios:
+    if: vars.SLAPPS_BUILDER_DISTRIBUTION_APPROVED == 'true'
     runs-on: macos-latest
     permissions:
       contents: write

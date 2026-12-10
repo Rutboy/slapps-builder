@@ -5,6 +5,7 @@ on:
 
 jobs:
   build-android:
+    if: vars.SLAPPS_BUILDER_DISTRIBUTION_APPROVED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

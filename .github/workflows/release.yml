@@ -7,6 +7,7 @@ on:
 
 jobs:
   frontend-quality:
+    if: vars.SLAPPS_BUILDER_DISTRIBUTION_APPROVED == 'true'
     name: Frontend quality gates
     runs-on: ubuntu-22.04
     permissions:
@@ -94,12 +95,12 @@ jobs:
           context: .
           load: true
           platforms: linux/amd64
-          tags: open-builder:smoke
+          tags: slapps-builder:smoke
           cache-from: type=gha,scope=release-container
 
       - name: Smoke test container
         run: |
-          docker run --detach --name open-builder-smoke --publish 127.0.0.1:8080:8080 open-builder:smoke
+          docker run --detach --name open-builder-smoke --publish 127.0.0.1:8080:8080 slapps-builder:smoke
           for attempt in {1..30}; do
             if curl --fail --silent --show-error http://127.0.0.1:8080/healthz > /dev/null; then
               break
@@ -110,9 +111,9 @@ jobs:
             fi
             sleep 1
           done
-          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep --quiet "Open Builder - AI-Powered App Generator"
-          curl --fail --silent --show-error http://127.0.0.1:8080/mcp/oauth/callback/ | grep --quiet "Open Builder OAuth callback"
-          docker image inspect open-builder:smoke --format 'linux/amd64 image size: {{.Size}} bytes'
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep --quiet '<title>slapps builder</title>'
+          curl --fail --silent --show-error http://127.0.0.1:8080/mcp/oauth/callback/ | grep --quiet '<title>slapps builder OAuth callback</title>'
+          docker image inspect slapps-builder:smoke --format 'linux/amd64 image size: {{.Size}} bytes'
 
       - name: Remove smoke-test container
         if: always()
@@ -227,7 +228,7 @@ jobs:
         with:
           retryAttempts: 3
           tagName: ${{ github.ref_name }}
-          releaseName: "Open Builder ${{ github.ref_name }}"
+          releaseName: "slapps builder ${{ github.ref_name }}"
           releaseBody: ${{ steps.release-notes.outputs.body }}
           releaseDraft: true
           prerelease: false

@@ -1,9 +1,9 @@
 {
-  "name": "slapps",
-  "description": "Local AI builder for personal web apps and browser games.",
+  "name": "slapps-builder",
+  "description": "slapps builder is a local AI builder for personal web apps and browser games.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rutboy/slapps.git"
+    "url": "git+https://github.com/Rutboy/slapps-builder.git"
   },
   "license": "GPL-3.0-only",
   "private": true,

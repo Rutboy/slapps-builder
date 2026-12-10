@@ -766,7 +766,7 @@ export default function App() {
             className="h-9 w-full gap-1.5 px-2 text-xs"
           >
             <a
-              href="https://github.com/Rutboy/slapps"
+              href="https://github.com/Rutboy/slapps-builder"
               target="_blank"
               rel="noopener noreferrer"
             >
