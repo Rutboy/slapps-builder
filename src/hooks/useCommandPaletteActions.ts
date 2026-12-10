@@ -4,6 +4,7 @@ import { useSettingsStore } from "../store/settings";
 import { SHORTCUT_LABELS } from "./useGlobalShortcuts";
 import { useProjectTemplateLibraryUi } from "../store/project-template-library-ui";
 import type { CommandAction } from "../components/command-palette/CommandPalette";
+import { staticProfile } from "../lib/static-profile";
 
 interface UseCommandPaletteActionsArgs {
   createConversation: () => void;
@@ -46,6 +47,7 @@ export function useCommandPaletteActions({
       },
       {
         id: "open-templates",
+        hidden: staticProfile,
         label: t.commandPalette.actions.openTemplates,
         group: t.commandPalette.groups.session,
         run: () => openProjectTemplates(),

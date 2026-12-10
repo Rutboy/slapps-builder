@@ -6,6 +6,7 @@ import {
 } from "../../store/project-archives";
 import { downloadSnapshotArchive } from "../../lib/project-archives/download";
 import { ProjectDownloadMenu } from "../code-viewer/ProjectDownloadMenu";
+import { staticProfile } from "../../lib/static-profile";
 import { useT } from "../../i18n";
 
 export interface ProjectArchiveLabels {
@@ -86,7 +87,7 @@ export function ProjectArchiveAction({
           };
         })}
         onSource={(id) => void download(id)}
-        onBuild={onBuildSnapshot}
+        onBuild={staticProfile ? undefined : onBuildSnapshot}
       />
       {Object.values(errors).some(Boolean) && (
         <span className="text-xs text-destructive" role="alert">

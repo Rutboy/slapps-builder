@@ -29,6 +29,27 @@ Open Builder is an open-source workspace for generating, editing, and previewing
 
 ## Quick Start
 
+### Experimental static profile (Windows)
+
+This local PoC is based on [Open Builder v2.0.0, commit `174bcf7`](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). The upstream [GPLv3 license and copyright](LICENSE) apply.
+
+Install the Builder dependencies with Node.js 24 and pnpm 11, then use two PowerShell terminals in this directory:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm runtime:static
+```
+
+```powershell
+pnpm dev:static
+```
+
+Open [http://localhost:53193](http://localhost:53193). The runtime binds to `127.0.0.1:53194`. Use the exact Builder address because the runtime admits snapshot uploads from that origin. Keep the two terminals running. For a built copy, use `pnpm build:static` and `pnpm preview:static` in the Builder terminal.
+
+A new conversation starts with `index.html`, `style.css`, and `script.js`. Choose **Code** to edit files or **Add attachment → Upload project** to import a ZIP or folder containing a root `index.html`. Use relative URLs for local CSS, JavaScript, images, and JSON. Add `crossorigin="anonymous"` to classic local scripts to receive detailed error messages from the sandbox. **Preview → Reload preview** restarts the application. **Code → Download project → Download source** exports its files. Editing, preview, export, and reopening work without model settings. The chat can use a configured local or OpenAI-compatible provider with file tools.
+
+Use synthetic projects for this experiment. Run `pnpm test:static` with the two ports free and Microsoft Edge installed. The tests start their own services and restrict browser requests to those loopback origins. See the [stage report](research/stage-01/SUMMARY.md) for verified scenarios and scope.
+
 Use [the Web app](https://builder.u14.app) or run it locally with Node.js 24 and pnpm 11:
 
 ```bash

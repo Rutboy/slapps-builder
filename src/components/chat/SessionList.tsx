@@ -16,6 +16,7 @@ import {
 import { useConversationStore, DEFAULT_TITLE } from "../../store/conversation";
 import { useSettingsStore } from "../../store/settings";
 import { useProjectTemplateLibraryUi } from "../../store/project-template-library-ui";
+import { staticProfile } from "../../lib/static-profile";
 import {
   getNextVisibleCount,
   getVisibleListWindow,
@@ -271,20 +272,22 @@ export function SessionList({ onClose }: SessionListProps) {
         </Tooltip>
         <h2 className="text-sm font-medium">{t.sessions.title}</h2>
         <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => openLibrary(activeId)}
-                aria-label={t.sessions.templates.title}
-              >
-                <LayoutTemplate size={17} aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t.sessions.templates.title}</TooltipContent>
-          </Tooltip>
+          {!staticProfile && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => openLibrary(activeId)}
+                  aria-label={t.sessions.templates.title}
+                >
+                  <LayoutTemplate size={17} aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t.sessions.templates.title}</TooltipContent>
+            </Tooltip>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

@@ -57,12 +57,15 @@ export function useAppState() {
   );
 
   useEffect(() => {
+    if (import.meta.env.MODE === "static") return;
     void ensureLocalCliHostObservation();
   }, [ensureLocalCliHostObservation]);
 
-  const hasConfiguredModelRuntime = isAIConfigured();
+  const hasConfiguredModelRuntime =
+    (import.meta.env.MODE !== "static" || settings.runtime === "api") &&
+    isAIConfigured();
   let localCliStatusNotice: LocalCliStatusNoticeValue | null = null;
-  if (settings.runtime === "localCli") {
+  if (import.meta.env.MODE !== "static" && settings.runtime === "localCli") {
     const providerName =
       LOCAL_AGENT_PROVIDER_CATALOG[settings.localAgent.provider].displayName;
     if (localCliHostObservation?.status === "unsupported") {

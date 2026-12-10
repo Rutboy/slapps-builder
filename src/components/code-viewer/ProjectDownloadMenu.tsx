@@ -29,13 +29,15 @@ export function ProjectDownloadMenu({
   trigger: ReactElement;
   versions: ProjectDownloadVersion[];
   onSource: (id: string) => void;
-  onBuild: (id: string) => void;
+  onBuild?: (id: string) => void;
   align?: "start" | "end";
 }) {
   const t = useT().projectBuild;
   const actions = [
     { key: "source", label: t.source, icon: Download, select: onSource },
-    { key: "build", label: t.deployment, icon: Package, select: onBuild },
+    ...(onBuild
+      ? [{ key: "build", label: t.deployment, icon: Package, select: onBuild }]
+      : []),
   ];
   return (
     <DropdownMenu>

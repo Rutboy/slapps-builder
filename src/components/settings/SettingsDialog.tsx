@@ -184,7 +184,11 @@ export function SettingsDialog({
     };
   }, [isOpen, restoreOpenerFocus]);
 
-  const [formData, setFormData] = useState<AISettings>(settings);
+  const [formData, setFormData] = useState<AISettings>(() =>
+    import.meta.env.MODE === "static"
+      ? { ...settings, runtime: "api" }
+      : settings,
+  );
   const [webSearchForm, setWebSearchForm] =
     useState<WebSearchSettings>(webSearchSettings);
   const [assetSearchForm, setAssetSearchForm] =
@@ -228,7 +232,11 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    setFormData(settings);
+    setFormData(
+      import.meta.env.MODE === "static"
+        ? { ...settings, runtime: "api" }
+        : settings,
+    );
     setWebSearchForm(webSearchSettings);
     setAssetSearchForm(assetSearchSettings);
     setSystemForm(systemSettings);
@@ -314,12 +322,14 @@ export function SettingsDialog({
             >
               {t.settings.tabs.model}
             </TabsTrigger>
-            <TabsTrigger
-              value="search"
-              className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
-            >
-              {t.settings.tabs.search}
-            </TabsTrigger>
+            {import.meta.env.MODE !== "static" && (
+              <TabsTrigger
+                value="search"
+                className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
+              >
+                {t.settings.tabs.search}
+              </TabsTrigger>
+            )}
             <TabsTrigger
               value="storage"
               className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"

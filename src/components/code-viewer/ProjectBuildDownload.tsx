@@ -7,6 +7,7 @@ import type { ProjectBuildTarget } from "../../lib/project-build/target";
 import { Button } from "../ui/button";
 import { ProjectDownloadMenu } from "./ProjectDownloadMenu";
 import { ProjectBuildDialog } from "./ProjectBuildDialog";
+import { staticProfile } from "../../lib/static-profile";
 
 interface ProjectBuildDownloadProps {
   files: ProjectFiles;
@@ -40,16 +41,21 @@ export function ProjectBuildDownload({
             );
           });
         }}
-        onBuild={() => {
-          if (conversationId) setTarget({ kind: "current", conversationId });
-        }}
+        onBuild={
+          staticProfile
+            ? undefined
+            : () => {
+                if (conversationId)
+                  setTarget({ kind: "current", conversationId });
+              }
+        }
       />
       {sourceError && (
         <p role="alert" className="text-xs text-destructive">
           {sourceError}
         </p>
       )}
-      {target && (
+      {!staticProfile && target && (
         <ProjectBuildDialog
           target={target}
           isGenerating={isGenerating}

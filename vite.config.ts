@@ -31,7 +31,14 @@ const bundledDesignSkills: Plugin = {
   },
 };
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const staticProfile = mode === "static";
+  const staticHeaders = staticProfile
+    ? {
+        "Content-Security-Policy":
+          "frame-src http://127.0.0.1:53194; object-src 'none'",
+      }
+    : undefined;
   return {
     base: process.env.VITE_BASE_PATH ?? "/",
     plugins: [react(), tailwindcss(), bundledDesignSkills],
@@ -46,21 +53,31 @@ export default defineConfig(() => {
     clearScreen: false,
     // 2. tauri expects a fixed port, fail if that port is not available
     server: {
-      port: 5173,
+      port: staticProfile ? 53193 : 5173,
       strictPort: true,
-      host: host || false,
-      hmr: host
-        ? {
-            protocol: "ws",
-            host,
-            port: 5173,
-          }
-        : undefined,
+      host: staticProfile ? "localhost" : host || false,
+      headers: staticHeaders,
+      hmr:
+        !staticProfile && host
+          ? {
+              protocol: "ws",
+              host,
+              port: 5173,
+            }
+          : undefined,
       watch: {
         // 3. tell Vite to ignore watching `src-tauri`
         ignored: ["**/src-tauri/**"],
       },
     },
+    preview: staticProfile
+      ? {
+          port: 53193,
+          strictPort: true,
+          host: "localhost",
+          headers: staticHeaders,
+        }
+      : undefined,
     build: {
       rolldownOptions: {
         output: {

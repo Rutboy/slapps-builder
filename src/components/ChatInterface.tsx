@@ -23,6 +23,7 @@ import {
   ProjectArchiveCard,
 } from "./chat/ProjectArchiveCard";
 import { ProjectBuildDialog } from "./code-viewer/ProjectBuildDialog";
+import { staticProfile } from "../lib/static-profile";
 import type { ProjectBuildTarget } from "../lib/project-build/target";
 import { AskUserQuestionCard } from "./chat/AskUserQuestionCard";
 import { GeneratingIndicator } from "./chat/GeneratingIndicator";
@@ -75,11 +76,14 @@ import type { CustomDesignSystemDraft } from "../lib/design-systems/ai";
 import type { StagedDesignSystemImport } from "../lib/design-systems/importer";
 
 const EMPTY_SNAPSHOTS: ProjectSnapshot[] = [];
-const MobilePreview = lazy(() =>
-  import("./chat/MobilePreview").then((module) => ({
-    default: module.MobilePreview,
-  })),
-);
+const MobilePreview =
+  import.meta.env.MODE === "static"
+    ? null
+    : lazy(() =>
+        import("./chat/MobilePreview").then((module) => ({
+          default: module.MobilePreview,
+        })),
+      );
 const DiffModal = lazy(() =>
   import("./chat/DiffModal").then((module) => ({ default: module.DiffModal })),
 );
@@ -452,10 +456,10 @@ export function ChatInterface({
           onCompressContext();
           break;
         case "health":
-          onHealthCheck();
+          if (!staticProfile) onHealthCheck();
           break;
         case "review":
-          onReview();
+          if (!staticProfile) onReview();
           break;
         case "continue":
           onContinue();
@@ -829,7 +833,7 @@ export function ChatInterface({
           onRetry={onRetry}
           onOpenSettings={onOpenSettings}
           onCompressContext={onCompressContext}
-          onHealthCheck={onHealthCheck}
+          onHealthCheck={staticProfile ? undefined : onHealthCheck}
           sourceAction={
             messageSnapshots.length > 0 ? (
               <ProjectArchiveAction
@@ -960,6 +964,7 @@ export function ChatInterface({
                 {inlineWorkspace}
               </div>
             ) : (
+              MobilePreview &&
               !isGenerating && (
                 <Suspense
                   fallback={
@@ -1192,7 +1197,7 @@ export function ChatInterface({
         )}
       </div>
 
-      {buildTarget && (
+      {!staticProfile && buildTarget && (
         <ProjectBuildDialog
           target={buildTarget}
           onClose={() => setBuildTarget(null)}

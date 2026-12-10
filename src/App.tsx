@@ -38,11 +38,16 @@ import {
 import type { StagedDesignSystemImport } from "./lib/design-systems/importer";
 import type { DesignReviewFinding } from "./lib/design/review";
 import { sameDesignSystemReference } from "./lib/design/tokens";
+import { staticProfile } from "./lib/static-profile";
 
 const CodeViewer = lazy(() =>
-  import("./components/CodeViewer").then((module) => ({
-    default: module.CodeViewer,
-  })),
+  import.meta.env.MODE === "static"
+    ? import("./components/StaticCodeViewer").then((module) => ({
+        default: module.StaticCodeViewer,
+      }))
+    : import("./components/CodeViewer").then((module) => ({
+        default: module.CodeViewer,
+      })),
 );
 const SettingsDialog = lazy(() =>
   import("./components/settings/SettingsDialog").then((module) => ({
@@ -77,6 +82,7 @@ export default function App() {
   useTheme();
 
   useEffect(() => {
+    if (staticProfile) return;
     const loadMcpRuntime = () => import("./lib/mcp/connection-manager");
     const isMcpCallback =
       window.location.pathname
@@ -829,7 +835,7 @@ export default function App() {
       />
 
       <CommandPalette actions={paletteActions} />
-      {projectTemplateLibraryOpen && (
+      {!staticProfile && projectTemplateLibraryOpen && (
         <Suspense fallback={null}>
           <ProjectTemplateDialog />
         </Suspense>

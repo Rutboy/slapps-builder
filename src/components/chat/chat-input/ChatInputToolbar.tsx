@@ -32,6 +32,7 @@ import {
 import { useT } from "../../../i18n";
 import { SkillsMenu } from "./SkillsMenu";
 import type { WorkspaceMode } from "../../../types";
+import { staticProfile } from "../../../lib/static-profile";
 
 const McpMenu = lazy(() =>
   import("./McpMenu").then((module) => ({ default: module.McpMenu })),
@@ -173,7 +174,7 @@ export function ChatInputToolbar({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {skillsAvailable && onManageSkills && (
+        {!staticProfile && skillsAvailable && onManageSkills && (
           <SkillsMenu
             selectedIds={forcedSkillIds}
             onSelectedIdsChange={onForcedSkillIdsChange}
@@ -181,7 +182,7 @@ export function ChatInputToolbar({
             initializing={skillsInitializing}
           />
         )}
-        {onManageMcp && (
+        {!staticProfile && onManageMcp && (
           <DeferredMcpMenu
             onManage={onManageMcp}
             onReconnectAll={onReconnectMcp}
@@ -190,28 +191,30 @@ export function ChatInputToolbar({
       </div>
 
       <div className="flex items-center gap-1">
-        {workspaceMode === "design" && onManageDesignSystems && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-7 max-w-28 gap-1 px-1.5 text-xs text-violet-600 hover:text-violet-700 sm:max-w-36 dark:text-violet-300 dark:hover:text-violet-200"
-                aria-label={designSystemLabel ?? t.toolbar.designSystem}
-                onClick={onManageDesignSystems}
-              >
-                <Palette size={14} className="shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {designSystemName ?? t.designSystems.automatic}
-                </span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {designSystemLabel ?? t.toolbar.designSystem}
-            </TooltipContent>
-          </Tooltip>
-        )}
+        {!staticProfile &&
+          workspaceMode === "design" &&
+          onManageDesignSystems && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 max-w-28 gap-1 px-1.5 text-xs text-violet-600 hover:text-violet-700 sm:max-w-36 dark:text-violet-300 dark:hover:text-violet-200"
+                  aria-label={designSystemLabel ?? t.toolbar.designSystem}
+                  onClick={onManageDesignSystems}
+                >
+                  <Palette size={14} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {designSystemName ?? t.designSystems.automatic}
+                  </span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {designSystemLabel ?? t.toolbar.designSystem}
+              </TooltipContent>
+            </Tooltip>
+          )}
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -269,31 +272,33 @@ export function ChatInputToolbar({
                   description: t.chat.planMode.designDescription,
                 },
               ] as const
-            ).map((mode) => {
-              const Icon = mode.icon;
-              const selected = mode.value === workspaceMode;
-              return (
-                <DropdownMenuItem
-                  key={String(mode.value)}
-                  disabled={isGenerating}
-                  onSelect={() => setWorkspaceMode(mode.value)}
-                  className="items-start gap-2.5 py-2"
-                >
-                  <Icon size={16} className="mt-0.5" />
-                  <div className="flex flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-medium leading-none">
-                      {mode.label}
-                    </span>
-                    <span className="text-xs text-muted-foreground leading-snug">
-                      {mode.description}
-                    </span>
-                  </div>
-                  {selected && (
-                    <Check size={14} className="mt-0.5 opacity-70" />
-                  )}
-                </DropdownMenuItem>
-              );
-            })}
+            )
+              .filter((mode) => !staticProfile || mode.value === "auto")
+              .map((mode) => {
+                const Icon = mode.icon;
+                const selected = mode.value === workspaceMode;
+                return (
+                  <DropdownMenuItem
+                    key={String(mode.value)}
+                    disabled={isGenerating}
+                    onSelect={() => setWorkspaceMode(mode.value)}
+                    className="items-start gap-2.5 py-2"
+                  >
+                    <Icon size={16} className="mt-0.5" />
+                    <div className="flex flex-1 flex-col gap-0.5">
+                      <span className="text-sm font-medium leading-none">
+                        {mode.label}
+                      </span>
+                      <span className="text-xs text-muted-foreground leading-snug">
+                        {mode.description}
+                      </span>
+                    </div>
+                    {selected && (
+                      <Check size={14} className="mt-0.5 opacity-70" />
+                    )}
+                  </DropdownMenuItem>
+                );
+              })}
           </DropdownMenuContent>
         </DropdownMenu>
 

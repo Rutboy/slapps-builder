@@ -276,6 +276,11 @@ export function ChatInput({
     if (!slashMatch) return [];
     const q = slashMatch[1].toLowerCase();
     return SLASH_COMMANDS.filter((c) => {
+      if (
+        import.meta.env.MODE === "static" &&
+        (c === "health" || c === "review")
+      )
+        return false;
       if (!c.startsWith(q)) return false;
       if (NEEDS_MESSAGES.has(c) && !hasMessages) return false;
       if (c === "retry") return lastIsError;

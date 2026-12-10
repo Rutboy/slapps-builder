@@ -47,9 +47,10 @@ import {
   canonicalSnapshotMessageId,
 } from "../lib/conversation/branches";
 import { findAssistantGroupEnd } from "../lib/utils/message-navigation";
+import { staticProfile, staticStarterFiles } from "../lib/static-profile";
 
 const CONVERSATION_STORE_VERSION = 7;
-const DEFAULT_PROJECT_TEMPLATE = "vite-react-ts";
+const DEFAULT_PROJECT_TEMPLATE = staticProfile ? "static" : "vite-react-ts";
 
 function attachmentMessages(conversation: Conversation | undefined): Message[] {
   if (!conversation) return [];
@@ -550,12 +551,12 @@ export const useConversationStore = create<ConversationState>()(
             id,
             title: DEFAULT_TITLE,
             messages: [],
-            files: {},
+            files: staticProfile ? { ...staticStarterFiles } : {},
             assets: {},
             template: DEFAULT_PROJECT_TEMPLATE,
             previewMode: "sandpack",
             defaultPreviewView: "desktop",
-            isProjectInitialized: false,
+            isProjectInitialized: staticProfile,
             workspaceMode: "auto",
             createdAt: Date.now(),
             updatedAt: Date.now(),
@@ -705,6 +706,7 @@ export const useConversationStore = create<ConversationState>()(
         },
 
         setWorkspaceMode: (mode) => {
+          if (staticProfile && mode !== "auto") return;
           set((state) => {
             const id = state.activeId;
             const conversation = id ? state.conversations[id] : undefined;
@@ -1284,12 +1286,12 @@ export const useConversationStore = create<ConversationState>()(
                   checkoutEpoch: (conv.checkoutEpoch ?? 0) + 1,
                   pendingUserInstructions: [],
                   messages: [],
-                  files: {},
+                  files: staticProfile ? { ...staticStarterFiles } : {},
                   assets: {},
                   template: DEFAULT_PROJECT_TEMPLATE,
                   previewMode: "sandpack",
                   defaultPreviewView: "desktop",
-                  isProjectInitialized: false,
+                  isProjectInitialized: staticProfile,
                   compressedContext: undefined,
                   localAgentSessions: undefined,
                   activeFile: undefined,

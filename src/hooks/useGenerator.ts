@@ -90,6 +90,14 @@ import {
 } from "../lib/ai/conversation-context";
 import { PLAN_MODE_SYSTEM_SUFFIX } from "../lib/ai/plan-mode";
 import { buildRunSystemPromptSuffix } from "../lib/ai/run-system-prompt";
+import {
+  isStaticSource,
+  isStaticTool,
+  selectStaticTools,
+  staticProfile,
+  staticProjectError,
+  staticSystemPrompt,
+} from "../lib/static-profile";
 import { buildCustomSystemPromptSection } from "../lib/ai/custom-system-prompt";
 import { appendBufferedAssistantOutput } from "../lib/utils/stream-output";
 import { flushPendingSandpackFileChanges } from "../components/code-viewer/sandpack-file-changes";
@@ -475,7 +483,9 @@ function getConversationWorkspaceContext(conversationId: string | undefined): {
   const conversation = conversationId
     ? useConversationStore.getState().conversations[conversationId]
     : undefined;
-  const workspaceMode = conversation?.workspaceMode ?? "auto";
+  const workspaceMode = staticProfile
+    ? "auto"
+    : (conversation?.workspaceMode ?? "auto");
   const returnsToDesign =
     workspaceMode === "plan" && conversation?.planReturnMode === "design";
   return {
@@ -692,8 +702,8 @@ function loadGeneratorRuntime(): Promise<GeneratorRuntime> {
         allowedDynamicNames?: ReadonlySet<string>;
         providerOwnedNames?: ReadonlySet<string>;
         profile?: ToolProfile;
-      }): ToolSet =>
-        toolsSchema.buildToolSetForRun({
+      }): ToolSet => {
+        const tools = toolsSchema.buildToolSetForRun({
           custom,
           mode,
           platform: runtimePlatform,
@@ -701,6 +711,8 @@ function loadGeneratorRuntime(): Promise<GeneratorRuntime> {
           providerOwnedNames,
           profile,
         });
+        return staticProfile ? selectStaticTools(tools) : tools;
+      };
 
       return {
         createOpenAIGenerator: client.createOpenAIGenerator,
@@ -1655,6 +1667,7 @@ export function useGenerator({
 
   const getGenerator = useCallback(async () => {
     const requestedRunEpoch = generationRunEpochRef.current;
+    if (staticProfile && settings.runtime === "localCli") return null;
     const isLocalRuntime = settings.runtime === "localCli";
     const localProvider = settings.localAgent.provider;
     const currentApiType = settings.apiType;
@@ -1752,13 +1765,15 @@ export function useGenerator({
         );
 
       const isBuiltinSearch =
-        !isLocalRuntime && webSearchSettings.engine === "builtin";
+        !staticProfile &&
+        !isLocalRuntime &&
+        webSearchSettings.engine === "builtin";
       const webConfigured =
+        !staticProfile &&
         webSearchSettings.engine !== "builtin" &&
         useSettingsStore.getState().isWebSearchConfigured();
-      const assetConfigured = useSettingsStore
-        .getState()
-        .isAssetSearchConfigured();
+      const assetConfigured =
+        !staticProfile && useSettingsStore.getState().isAssetSearchConfigured();
 
       const {
         customToolSet,
@@ -2465,6 +2480,7 @@ export function useGenerator({
         userInstructions: { prepare: prepareUserInstructions },
         conversationId: generatorConversationId,
         tools: initialTools,
+        systemPrompt: staticProfile ? staticSystemPrompt : undefined,
         askUserQuestion: (toolCallId, questions) => {
           if (!isCurrentCandidate()) {
             return Promise.reject(
@@ -2616,6 +2632,8 @@ export function useGenerator({
           ) {
             return `Tool "${name}" belongs to a generation run that is no longer current.`;
           }
+          if (staticProfile && !isStaticTool(name))
+            return `Tool "${name}" is unavailable in the static profile.`;
           // Authorization follows the profile used to compile this run's
           // immutable tool authority. A workspace selector change cannot
           // loosen an already-running Design request.
@@ -2629,6 +2647,18 @@ export function useGenerator({
         prepareProjectCommit: (before, proposed, operationId) => {
           if (!isCurrentCandidate())
             throw new DOMException("conversation switched", "AbortError");
+          if (staticProfile) {
+            const error = staticProjectError(proposed);
+            if (error) throw new Error(error);
+            const invalidWrite = Object.keys(proposed).find(
+              (path) =>
+                proposed[path] !== before[path] && !isStaticSource(path),
+            );
+            if (invalidWrite)
+              throw new Error(
+                `Unsupported file in the static profile: ${invalidWrite}`,
+              );
+          }
           return (
             designRunRef.current?.prepareCommit(
               before,
@@ -2650,6 +2680,7 @@ export function useGenerator({
         import("../lib/ai/generator").GeneratorOptions,
         | "conversationId"
         | "tools"
+        | "systemPrompt"
         | "askUserQuestion"
         | "requestPlanApproval"
         | "onPlanApproved"
@@ -2960,6 +2991,29 @@ export function useGenerator({
       activeToolProfileRef.current = profile;
       const runtime = await loadGeneratorRuntime();
       assertCurrent();
+      if (staticProfile) {
+        const project = conversationId
+          ? useConversationStore.getState().conversations[conversationId]
+          : undefined;
+        const error = staticProjectError(project?.files ?? {});
+        if (error) throw new Error(error);
+        mcpRuntimeRef.current = null;
+        generator.setNativeSearchAllowed?.(false);
+        generator.setAllowedMcpAliases(new Set());
+        generator.getSkillContext().clear();
+        generator.setCustomToolSet({});
+        generator.setExecutionMode("chat");
+        generator.setTools(
+          runtime.buildToolSet({
+            custom: {},
+            planMode: false,
+            runtimePlatform: generator.getRunContext().platform,
+          }),
+        );
+        generator.setSystemPromptSuffix("");
+        generator.setUntrustedReferenceContext("");
+        return;
+      }
       generator.setNativeSearchAllowed?.(mode !== "auto_qa" && !isDesignReview);
       generator.setConversationContextAllowed?.(!isDesignReview);
       const mcpRuntime = await runtime.mcpManager.prepareRuntime({
@@ -3142,6 +3196,7 @@ export function useGenerator({
         ? useConversationStore.getState().conversations[runConversationId]
         : undefined;
       if (
+        staticProfile ||
         !system.autoQaEnabled ||
         conversation?.workspaceMode === "plan" ||
         conversation?.workspaceMode === "design"

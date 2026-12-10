@@ -395,7 +395,7 @@ function PreviewErrorFallback({
   );
 }
 
-interface CodeViewerProps {
+export interface CodeViewerProps {
   conversationId: string;
   files: ProjectFiles;
   currentFile: string;

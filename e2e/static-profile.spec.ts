@@ -1,0 +1,460 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import JSZip from "jszip";
+import { waitForAppReady } from "./helpers/app-ready";
+import type { useConversationStore } from "../src/store/conversation";
+import type { useSettingsStore } from "../src/store/settings";
+
+const preview = (page: Page) =>
+  page.frameLocator('iframe[title="Static preview"]');
+const mode = (page: Page, name: "Code" | "Preview") =>
+  page.getByRole("button", { name, exact: true }).last();
+const fixtureRoot = path.resolve("e2e/fixtures/static");
+
+test.beforeEach(async ({ context }) => {
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    return ["http://localhost:53193", "http://127.0.0.1:53194"].includes(
+      url.origin,
+    )
+      ? route.continue()
+      : route.abort("blockedbyclient");
+  });
+});
+
+async function openBuilder(page: Page) {
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.evaluate(async () => {
+    const settings = "/src/store/settings/index.ts";
+    const store: typeof useSettingsStore = (await import(settings))
+      .useSettingsStore;
+    store.setState((state) => ({
+      system: { ...state.system, language: "en" },
+    }));
+  });
+}
+
+async function editFile(page: Page, file: string, text: string) {
+  await page.getByRole("button", { name: file, exact: true }).click();
+  const editor = page.locator(".cm-content");
+  await expect(editor).toHaveAttribute("aria-label", file);
+  await editor.press("Control+a");
+  await page.keyboard.insertText(text);
+  await expect(editor).toContainText(text.trim().split("\n").at(-1)!);
+}
+
+async function openImport(page: Page, name: string, zip: JSZip) {
+  await page
+    .getByRole("button", { name: "Add attachment", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Upload project", exact: true })
+    .click();
+  await page.locator('input[accept*="application/zip"]').setInputFiles({
+    name: name + ".zip",
+    mimeType: "application/zip",
+    buffer: await zip.generateAsync({ type: "nodebuffer" }),
+  });
+  const button = page.getByRole("button", {
+    name: "Import project",
+    exact: true,
+  });
+  await expect(button).toBeEnabled();
+  await button.click();
+}
+
+test("opens an editable three-file project and creates and deletes a file through the tree", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await expect(
+    preview(page).getByRole("heading", { name: "Static app" }),
+  ).toBeVisible();
+  await preview(page).getByRole("button", { name: "Count: 0" }).click();
+  await expect(
+    preview(page).getByRole("button", { name: "Count: 1" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Reload preview", exact: true })
+    .click();
+  await expect(
+    preview(page).getByRole("button", { name: "Count: 0" }),
+  ).toBeVisible();
+  await mode(page, "Code").click();
+  await expect(page.locator(".cm-content")).toContainText("Static app");
+  await page.getByRole("button", { name: /new file/i }).click();
+  const name = page.getByPlaceholder("filename.tsx");
+  await name.fill("note.json");
+  await name.press("Enter");
+  await expect(page.locator(".cm-content")).toHaveAttribute(
+    "aria-label",
+    "note.json",
+  );
+  await page
+    .getByRole("button", { name: "note.json", exact: true })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "note.json", exact: true }),
+  ).toHaveCount(0);
+});
+
+for (const [fixture, title] of [
+  ["calculator", "Calculator"],
+  ["multipage", "Trail guide"],
+  ["game", "Dot catcher"],
+] as const) {
+  test(`${fixture}: imported, edited, reloaded and exported through Builder`, async ({
+    page,
+  }) => {
+    const unexpected: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.url().includes("codesandbox") ||
+        request.url().includes("nodebox")
+      )
+        unexpected.push(request.url());
+    });
+    await openBuilder(page);
+    const directory = path.join(fixtureRoot, fixture);
+    const zip = new JSZip();
+    for (const file of await readdir(directory, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!file.isFile()) continue;
+      const source = path.join(file.parentPath, file.name);
+      zip.file(
+        path.relative(directory, source).replaceAll("\\", "/"),
+        await readFile(source),
+      );
+    }
+    await openImport(page, fixture, zip);
+    const frame = preview(page);
+    await expect(frame.getByRole("heading", { name: title })).toBeVisible();
+    if (fixture === "calculator") {
+      await expect(frame.getByLabel("Total")).toHaveText("10.00");
+      await frame.getByLabel("Quantity").fill("3");
+      await expect(frame.getByLabel("Total")).toHaveText("15.00");
+    } else if (fixture === "multipage") {
+      await expect(frame.getByText("4 km")).toBeVisible();
+      await frame.getByRole("link", { name: "Trail details" }).click();
+      await expect(
+        frame.getByRole("heading", { name: "Trail details" }),
+      ).toBeVisible();
+      await expect(frame.getByText("4 km")).toBeVisible();
+      await expect
+        .poll(() =>
+          frame
+            .getByRole("img")
+            .evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBe(1);
+    } else {
+      const board = frame.getByLabel("Game field");
+      await board.focus();
+      await page.keyboard.down("ArrowRight");
+      await expect(frame.locator("#score")).toHaveText("1");
+      await page.keyboard.up("ArrowRight");
+      await frame.getByRole("button", { name: "Restart" }).click();
+      await expect(frame.locator("#score")).toHaveText("0");
+    }
+    await mode(page, "Code").click();
+    const html = (
+      await readFile(path.join(directory, "index.html"), "utf8")
+    ).replace(`<h1>${title}</h1>`, `<h1>${title} edited</h1>`);
+    const css =
+      (await readFile(path.join(directory, "style.css"), "utf8")) +
+      "\nbody { background-color: rgb(210, 230, 240); }\n";
+    let javascript =
+      (await readFile(path.join(directory, "script.js"), "utf8")) +
+      '\ndocument.body.dataset.manual = "saved";\n';
+    const modulePath =
+      fixture === "multipage"
+        ? await page.evaluate(async () => {
+            const storeUrl = "/src/store/conversation.ts";
+            const store: typeof useConversationStore = (await import(storeUrl))
+              .useConversationStore;
+            const state = store.getState();
+            return state.conversations[state.activeId!].assets![
+              "images/trail.gif"
+            ].modulePath;
+          })
+        : undefined;
+    if (modulePath)
+      javascript =
+        `import marker from "./${modulePath}";\ndocument.querySelector("img").src = marker;\n` +
+        javascript;
+    await editFile(page, "index.html", html);
+    await editFile(page, "style.css", css);
+    await editFile(page, "script.js", javascript);
+    await mode(page, "Preview").click();
+    const verify = async () => {
+      await expect(
+        frame.getByRole("heading", { name: title + " edited" }),
+      ).toBeVisible();
+      await expect(frame.locator("body")).toHaveCSS(
+        "background-color",
+        "rgb(210, 230, 240)",
+      );
+      await expect(frame.locator("body")).toHaveAttribute(
+        "data-manual",
+        "saved",
+      );
+      if (modulePath)
+        await expect
+          .poll(() =>
+            frame
+              .getByRole("img")
+              .evaluate((image: HTMLImageElement) => image.naturalWidth),
+          )
+          .toBe(1);
+    };
+    await verify();
+    await page.reload();
+    await waitForAppReady(page);
+    await verify();
+    await mode(page, "Code").click();
+    await page
+      .getByRole("button", { name: "Download project", exact: true })
+      .click();
+    const pending = page.waitForEvent("download");
+    await page
+      .getByRole("menuitem", { name: "Download source", exact: true })
+      .click();
+    const downloaded = await pending;
+    const archive = await JSZip.loadAsync(
+      await readFile((await downloaded.path())!),
+    );
+    expect(await archive.file("index.html")!.async("string")).toBe(html);
+    expect(await archive.file("style.css")!.async("string")).toBe(css);
+    expect(await archive.file("script.js")!.async("string")).toBe(javascript);
+    if (fixture === "multipage") {
+      expect(
+        await archive.file("images/trail.gif")!.async("nodebuffer"),
+      ).toEqual(await readFile(path.join(directory, "images/trail.gif")));
+      expect(
+        await archive.file("pages/details.html")!.async("string"),
+      ).toContain("../script.js");
+      expect(await archive.file(modulePath!)!.async("string")).toContain(
+        'new URL("../../images/trail.gif", import.meta.url)',
+      );
+    }
+    expect(unexpected).toEqual([]);
+  });
+}
+
+test("sandbox blocks parent access and external fetch, and reports a JavaScript error", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await mode(page, "Code").click();
+  await editFile(
+    page,
+    "script.js",
+    `
+const results = document.body.dataset;
+try { void parent.document; results.parentAccess = "allowed"; }
+catch { results.parentAccess = "blocked"; }
+try { void localStorage.length; results.storage = "allowed"; }
+catch { results.storage = "blocked"; }
+results.popup = window.open("about:blank") ? "allowed" : "blocked";
+try { top.location.href = location.href; results.topNavigation = "allowed"; }
+catch { results.topNavigation = "blocked"; }
+addEventListener("securitypolicyviolation", (event) => {
+  if (event.effectiveDirective === "connect-src") results.csp = event.effectiveDirective;
+});
+fetch("https://example.invalid/synthetic").then(
+  () => { results.external = "allowed"; },
+  () => { results.external = "blocked"; }
+);
+setTimeout(() => { throw new Error("Synthetic preview error"); }, 20);
+`,
+  );
+  await mode(page, "Preview").click();
+  const body = preview(page).locator("body");
+  await expect(body).toHaveAttribute("data-parent-access", "blocked");
+  await expect(body).toHaveAttribute("data-storage", "blocked");
+  await expect(body).toHaveAttribute("data-popup", "blocked");
+  await expect(body).toHaveAttribute("data-top-navigation", "blocked");
+  await expect(body).toHaveAttribute("data-external", "blocked");
+  await expect(body).toHaveAttribute("data-csp", "connect-src");
+  const errors = page.getByRole("log", { name: "JavaScript errors" });
+  await expect(errors).toContainText("Synthetic preview error");
+  await page.evaluate(() =>
+    window.postMessage(
+      {
+        type: "static-runtime-error",
+        snapshot: "untrusted",
+        message: "Invalid sender",
+      },
+      location.origin,
+    ),
+  );
+  await expect(errors).not.toContainText("Invalid sender");
+});
+
+test("refuses a ZIP that requires a framework or build", async ({ page }) => {
+  await openBuilder(page);
+  const zip = new JSZip();
+  zip.file("index.html", "<h1>Package project</h1>");
+  zip.file("package.json", JSON.stringify({ dependencies: { react: "19" } }));
+  await openImport(page, "framework", zip);
+  await page.getByText("View error details", { exact: true }).click();
+  await expect(
+    page.getByText("Unsupported file in the static profile: package.json"),
+  ).toBeVisible();
+});
+
+test("the existing agent reads manual edits, patches the same files, and creates a restorable checkpoint", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await mode(page, "Code").click();
+  await editFile(
+    page,
+    "style.css",
+    "body { color: rgb(36, 75, 96); }\n/* manual-marker */\n",
+  );
+  await page.evaluate(async () => {
+    const settingsUrl = "/src/store/settings/index.ts";
+    const conversationUrl = "/src/store/conversation.ts";
+    const snapshotsUrl = "/src/lib/utils/snapshot-helpers.ts";
+    const settings: typeof useSettingsStore = (await import(settingsUrl))
+      .useSettingsStore;
+    const conversations: typeof useConversationStore = (
+      await import(conversationUrl)
+    ).useConversationStore;
+    settings.setState((state) => ({
+      ai: {
+        ...state.ai,
+        runtime: "api",
+        apiType: "openai-compatible",
+        model: "fixture-model",
+        apiKey: "synthetic-only",
+        apiBaseUrl: location.origin + "/v1",
+      },
+    }));
+    const conversation = conversations.getState();
+    conversation.renameConversation(
+      conversation.activeId!,
+      "Static agent test",
+    );
+    conversation.setMessages([
+      { role: "user", content: "Baseline request" },
+      { role: "assistant", content: "Baseline checkpoint" },
+    ]);
+    (await import(snapshotsUrl)).createSnapshotForCurrentState();
+  });
+  let rounds = 0;
+  await page.route("**/v1/chat/completions", async (route) => {
+    const request = route.request().postDataJSON();
+    const tools = request.tools
+      .map((tool: { function: { name: string } }) => tool.function.name)
+      .sort();
+    expect(tools).toEqual([
+      "delete_file",
+      "list_files",
+      "move_file",
+      "patch_file",
+      "read_files",
+      "rename_file",
+      "search_in_files",
+      "write_file",
+    ]);
+    expect(JSON.stringify(request.messages)).toContain("vanilla JavaScript");
+    const frame = (delta: unknown, finishReason: string | null = null) =>
+      "data: " +
+      JSON.stringify({
+        id: "fixture-completion",
+        object: "chat.completion.chunk",
+        model: "fixture-model",
+        choices: [{ index: 0, delta, finish_reason: finishReason }],
+      }) +
+      "\n\n";
+    const tool = (id: string, name: string, args: unknown) =>
+      frame({
+        role: "assistant",
+        tool_calls: [
+          {
+            index: 0,
+            id,
+            type: "function",
+            function: { name, arguments: JSON.stringify(args) },
+          },
+        ],
+      }) + frame({}, "tool_calls");
+    let response: string;
+    switch (++rounds) {
+      case 1:
+        response = tool("read-manual", "read_files", {
+          paths: ["index.html", "style.css"],
+        });
+        break;
+      case 2:
+        expect(JSON.stringify(request.messages)).toContain("manual-marker");
+        response = tool("bad-package", "write_file", {
+          path: "package.json",
+          content: "{}",
+        });
+        break;
+      case 3:
+        expect(JSON.stringify(request.messages)).toContain(
+          "Unsupported file in the static profile",
+        );
+        response = tool("patch-heading", "patch_file", {
+          path: "index.html",
+          patches: [
+            {
+              search: "<h1>Static app</h1>",
+              replace: "<h1>Agent updated</h1>",
+            },
+          ],
+        });
+        break;
+      default:
+        response =
+          frame({ role: "assistant", content: "Mock edit complete." }) +
+          frame({}, "stop");
+    }
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: response + "data: [DONE]\n\n",
+    });
+  });
+  await mode(page, "Preview").click();
+  await page
+    .getByPlaceholder("Describe the app you want...")
+    .fill("Update the heading only");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Mock edit complete.")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    preview(page).getByRole("heading", { name: "Agent updated" }),
+  ).toBeVisible();
+  await expect(preview(page).locator("body")).toHaveCSS(
+    "color",
+    "rgb(36, 75, 96)",
+  );
+  expect(rounds).toBe(4);
+  await page.getByRole("button", { name: "Open snapshot history" }).click();
+  const history = page.getByRole("dialog", { name: "Snapshot History" });
+  await expect(history.getByText("Update the heading only")).toBeVisible();
+  await history
+    .getByRole("button", { name: "Restore this snapshot" })
+    .last()
+    .click();
+  await page
+    .getByRole("button", { name: "Confirm Rollback", exact: true })
+    .click();
+  await expect(
+    preview(page).getByRole("heading", { name: "Static app" }),
+  ).toBeVisible();
+  await expect(preview(page).locator("body")).toHaveCSS(
+    "color",
+    "rgb(36, 75, 96)",
+  );
+});

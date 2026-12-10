@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { requestConfirmation } from "@/lib/confirmation";
 import { formatDeleteConfirmation } from "@/lib/utils/delete-confirmation";
 import { useT } from "../../../i18n";
+import { staticProfile } from "../../../lib/static-profile";
 import type { Conversation } from "../../../types";
 
 export interface SessionItemProps {
@@ -219,13 +220,15 @@ export const SessionItem = memo(function SessionItem({
                 <Sparkles size={14} />
                 {t.sessions.smartRename}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => onSaveAsTemplate(conv.id)}
-                disabled={!canSaveAsTemplate}
-              >
-                <LayoutTemplate size={14} />
-                {t.sessions.templates.saveAs}
-              </DropdownMenuItem>
+              {!staticProfile && (
+                <DropdownMenuItem
+                  onSelect={() => onSaveAsTemplate(conv.id)}
+                  disabled={!canSaveAsTemplate}
+                >
+                  <LayoutTemplate size={14} />
+                  {t.sessions.templates.saveAs}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

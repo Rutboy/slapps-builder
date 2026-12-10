@@ -6,6 +6,11 @@ import {
 import { digestProjectSnapshot } from "../project-runtime/snapshot";
 import { assessProjectRuntime } from "../project-runtime/capabilities";
 import {
+  isStaticAssetPath,
+  staticProfile,
+  staticProjectError,
+} from "../static-profile";
+import {
   PROJECT_ASSET_LIMITS,
   stageProjectAsset,
 } from "../project-assets/core";
@@ -58,6 +63,10 @@ export async function commitImportedProject(
     let totalBytes = checked.stats.totalBytes;
     for (const asset of stagedAssets) {
       assertCurrent();
+      if (staticProfile && !isStaticAssetPath(asset.path))
+        throw new Error(
+          `Unsupported asset path in the static profile: ${asset.path}`,
+        );
       if (paths.has(asset.path))
         throw new Error(`Project path "${asset.path}" is duplicated.`);
       paths.add(asset.path);
@@ -85,6 +94,10 @@ export async function commitImportedProject(
         `Project files are too large in total (max ${PROJECT_FILE_LIMITS.maxTotalBytes} bytes).`,
       );
     const capabilities = assessProjectRuntime(files);
+    if (staticProfile) {
+      const error = staticProjectError(files);
+      if (error) throw new Error(error);
+    }
     const materialized = await materializeStagedProjectAssets(
       stagedAssets,
       files,
@@ -98,8 +111,8 @@ export async function commitImportedProject(
       messages: [],
       files: materialized.files,
       assets,
-      template: capabilities.template,
-      previewMode: capabilities.previewMode,
+      template: staticProfile ? "static" : capabilities.template,
+      previewMode: staticProfile ? "sandpack" : capabilities.previewMode,
       activeFile: project.activeFile,
       isProjectInitialized: true,
       defaultPreviewView: "desktop",

@@ -29,6 +29,7 @@ export function createOpenAIGenerator(
   extras?: Pick<
     GeneratorOptions,
     | "tools"
+    | "systemPrompt"
     | "userInstructions"
     | "askUserQuestion"
     | "requestPlanApproval"
@@ -41,6 +42,8 @@ export function createOpenAIGenerator(
     | "allowedMcpAliases"
     | "initialSkillContext"
     | "prepareInitializedProject"
+    | "prepareProjectCommit"
+    | "authorizeToolCall"
     | "projectPermissionSession"
     | "onProjectPermissionAuthorityChange"
     | "onProjectPermissionRequestFinished"

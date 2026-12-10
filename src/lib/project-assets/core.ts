@@ -471,11 +471,21 @@ export function createProjectAssetRecord(
   };
 }
 
-export function createProjectAssetModule(asset: ProjectAsset): string {
+function createUpstreamProjectAssetModule(asset: ProjectAsset): string {
   const body = asset.publicPath
     ? `export default ${JSON.stringify(asset.publicPath)};`
     : `export { default } from ${JSON.stringify(relativeModuleSpecifier(asset.modulePath, asset.path))};`;
   return `// Managed by Open Builder for ${asset.path}.\n${body}\n`;
+}
+
+export function createProjectAssetModule(asset: ProjectAsset): string {
+  if (import.meta.env.MODE !== "static")
+    return createUpstreamProjectAssetModule(asset);
+  const relative = relativeModuleSpecifier(asset.modulePath, asset.path)
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  return `// Managed by Open Builder for ${asset.path}.\nexport default new URL(${JSON.stringify(relative)}, import.meta.url).href;\n`;
 }
 
 function createLegacySourceAssetModule(asset: ProjectAsset): string {
@@ -501,6 +511,10 @@ export function addProjectAssetModules(
     if (
       existing !== undefined &&
       existing !== content &&
+      !(
+        import.meta.env.MODE === "static" &&
+        existing === createUpstreamProjectAssetModule(asset)
+      ) &&
       !(!asset.publicPath && existing === createLegacySourceAssetModule(asset))
     ) {
       throw new Error(
@@ -532,7 +546,7 @@ export function syncProjectAssetModules(
   return addProjectAssetModules(nextFiles, nextAssets);
 }
 
-function blobToDataUrl(blob: Blob, mimeType: string): Promise<string> {
+export function blobToDataUrl(blob: Blob, mimeType: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read project asset."));

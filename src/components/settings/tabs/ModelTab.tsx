@@ -93,6 +93,7 @@ export function ModelTab({
   );
 
   useEffect(() => {
+    if (import.meta.env.MODE === "static") return;
     if (localCliHostObservation) {
       setIsCheckingLocalCliHost(false);
       return;
@@ -202,7 +203,8 @@ export function ModelTab({
   const localAgentCapability = isCheckingLocalCliHost
     ? "loading"
     : (localCliHostObservation?.status ?? "loading");
-  const localAgentsSupported = localAgentCapability === "supported";
+  const localAgentsSupported =
+    import.meta.env.MODE !== "static" && localAgentCapability === "supported";
   const showRuntimeSettings =
     formData.runtime === "localCli" ||
     localAgentsSupported ||
