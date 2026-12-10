@@ -4,7 +4,7 @@ import type { DesignSystemPackage } from "../design-systems/validation";
 
 export const DESIGN_MODE_SYSTEM_SUFFIX = `
 <design_mode>
-You are working in Open Builder Design mode. Deliver a runnable, interactive website or product interface in the current project tree; do not produce a static mockup.
+You are working in slapps Design mode. Deliver a runnable, interactive website or product interface in the current project tree; do not produce a static mockup.
 
 Workflow:
 1. Ask questions only when missing information would materially change the result. Ask at most 3 questions in one ask_user_question call and provide a recommended default for each. Otherwise inspect the project and build immediately.

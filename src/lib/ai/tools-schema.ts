@@ -70,7 +70,7 @@ export const BUILTIN_TOOLS = {
     description:
       "Add, remove, or update project dependencies by modifying package.json. " +
       "This triggers a full project restart to install the new dependencies. " +
-      "Open Builder automatically preserves the current template's Sandpack/Nodebox-critical build dependencies, including verified Vite/esbuild-wasm and framework compiler pairings. " +
+      "slapps automatically preserves the current template's Sandpack/Nodebox-critical build dependencies, including verified Vite/esbuild-wasm and framework compiler pairings. " +
       "Provide the complete updated package.json content.",
     inputSchema: z.object({
       package_json: z

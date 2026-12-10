@@ -1,6 +1,11 @@
 {
-  "name": "open-builder",
-  "description": "Open Builder is an open-source AI-powered app generator. Build web applications through natural language conversations.",
+  "name": "slapps",
+  "description": "Local AI builder for personal web apps and browser games.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rutboy/slapps.git"
+  },
+  "license": "GPL-3.0-only",
   "private": true,
   "version": "2.0.0",
   "type": "module",

@@ -3,14 +3,14 @@ import type { zh } from "./zh";
 export const en: typeof zh = {
   app: {
     loading: "Loading...",
-    startBuilding: "Start Building Your Project",
+    startBuilding: "Start building with slapps",
     startBuildingDesc:
       "Describe the app you want to create in the left chat box, and AI will generate complete project code for you.",
     startBuildingDescTablet:
       "Describe the app you want to create in the chat panel below, and AI will generate complete project code for you.",
-    resources: "Open Builder resources",
-    officialWebsite: "Official website",
-    openSourceProject: "Open-source project",
+    resources: "slapps resources",
+    officialWebsite: "Open Builder upstream",
+    openSourceProject: "slapps on GitHub",
   },
   approvals: {
     registryHeader: "Registry origin",

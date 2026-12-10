@@ -1,6 +1,6 @@
-# Contributing Guide
+# slapps contributing guide
 
-Thank you for your interest in Open Builder! We welcome all forms of contribution, including bug reports, feature suggestions, documentation improvements, and code submissions.
+Use the [slapps README](README.md) and [repository instructions](AGENTS.md) for the local static profile. The remaining setup and release guidance covers inherited Open Builder workflows.
 
 ---
 
@@ -31,7 +31,7 @@ By participating in this project, you agree to abide by the following guidelines
 
 ### Reporting Bugs
 
-1. Search [Issues](https://github.com/Amery2010/open-builder/issues) first to ensure the bug hasn't been reported
+1. Search [slapps issues](https://github.com/Rutboy/slapps/issues) first to ensure the bug hasn't been reported
 2. Create a new Issue using the **Bug Report** template
 3. Provide the following information:
    - Operating system and browser version
@@ -68,8 +68,8 @@ The combined `pnpm test` command also requires Rust and the [Tauri platform prer
 
 ```bash
 # 1. Fork and clone the repository
-git clone https://github.com/your-username/open-builder.git
-cd open-builder
+git clone https://github.com/Rutboy/slapps.git
+cd slapps
 
 # 2. Install dependencies
 pnpm install

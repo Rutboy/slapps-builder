@@ -1,14 +1,14 @@
 export const zh = {
   app: {
     loading: "加载中...",
-    startBuilding: "开始构建你的项目",
+    startBuilding: "使用 slapps 构建项目",
     startBuildingDesc:
       "在左侧对话框中描述你想要创建的应用，AI 将为你生成完整的项目代码。",
     startBuildingDescTablet:
       "在下方对话框中描述你想要创建的应用，AI 将为你生成完整的项目代码。",
-    resources: "Open Builder 资源",
-    officialWebsite: "官方网站",
-    openSourceProject: "开源项目",
+    resources: "slapps 资源",
+    officialWebsite: "Open Builder 上游",
+    openSourceProject: "slapps GitHub 仓库",
   },
   approvals: {
     registryHeader: "组件来源",

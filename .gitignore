@@ -27,3 +27,17 @@ playwright-report
 
 .claude
 /tmp
+
+# Local credentials and test databases
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.tsbuildinfo

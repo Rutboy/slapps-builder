@@ -97,7 +97,7 @@ export function staticProjectError(files: ProjectFiles): string | undefined {
     return `Unsupported file in the static profile: ${unsupported}`;
 }
 
-export const staticSystemPrompt = `Build complete, working static browser applications.
+export const staticSystemPrompt = `You are the slapps agent. Build complete, working static browser applications.
 Use HTML, CSS, vanilla JavaScript, and JSON. Keep index.html at the project root.
 Use relative paths, including for scripts, styles, local images and data.
 Keep all resources local. Do not use packages, npm, frameworks, build tools, server code, CDNs, external URLs, external APIs, or secrets.
