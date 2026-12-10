@@ -1,6 +1,6 @@
 # slapps builder
 
-В этом репозитории развивается slapps builder, публичный open-source ИИ-конструктор с локальным статическим профилем. Техническое имя — `slapps-builder`. Основа — [Open Builder v2.0.0](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). Будущая коммерческая платформа slapps и независимая библиотека slapps sdk развиваются как отдельные направления. Публичный форк `Rutboy/slapps-builder` запланирован.
+Единственная основная кодовая база slapps builder — [публичный GitHub-форк `Rutboy/slapps-builder`](https://github.com/Rutboy/slapps-builder), основная ветка `slapps-builder`. Основа — [Open Builder v2.0.0](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). В форке развивается публичный open-source ИИ-конструктор с локальным статическим профилем. Будущая коммерческая платформа slapps и будущая независимая open-source библиотека slapps sdk — отдельные продукты.
 
 ## Пользовательские приложения и данные
 

@@ -4,6 +4,8 @@
 
 slapps builder — open-source ИИ-конструктор небольших персональных веб-приложений и браузерных игр. Локальный статический профиль позволяет создать, отредактировать, запустить и экспортировать приложение.
 
+Единственная основная кодовая база — [публичный форк slapps-builder](https://github.com/Rutboy/slapps-builder). Основная ветка — `slapps-builder`.
+
 Основа проекта — [Open Builder](https://github.com/Amery2010/open-builder) v2.0.0, ревизия [`174bcf7`](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). Статический профиль добавляет прямое подключение CodeMirror и loopback HTTP runtime. Карта файлов, снимки, работа с ZIP и файловый агент переиспользуют компоненты Open Builder. Унаследованный обычный профиль доступен для разработки и совместимости.
 
 ## Возможности и ограничения
@@ -18,7 +20,7 @@ slapps builder — open-source ИИ-конструктор небольших п
 Проверенное окружение Windows использует Git, Node.js 24 и pnpm 11. При необходимости установите pnpm через `npm install --global pnpm@11`. В PowerShell с ограничением на исполнение скриптов можно вызвать `npm.cmd`.
 
 ```powershell
-git clone https://github.com/Rutboy/slapps-builder.git
+git clone --config core.autocrlf=false https://github.com/Rutboy/slapps-builder.git
 cd slapps-builder
 pnpm install --frozen-lockfile
 pnpm runtime:static

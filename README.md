@@ -4,6 +4,8 @@
 
 slapps builder is an open-source AI builder for small personal web apps and browser games. Use the local static profile to create, edit, preview, and export an app you control.
 
+The public [slapps-builder fork](https://github.com/Rutboy/slapps-builder) is the canonical codebase. Its default branch is `slapps-builder`.
+
 Based on [Open Builder](https://github.com/Amery2010/open-builder), v2.0.0 at [`174bcf7`](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). The static profile adds a direct CodeMirror editor and a loopback HTTP runtime for browser-native apps, while reusing Open Builder's project files, snapshots, ZIP handling, and file agent. The inherited standard profile is included for development and compatibility.
 
 ## What you can build
@@ -18,7 +20,7 @@ Based on [Open Builder](https://github.com/Amery2010/open-builder), v2.0.0 at [`
 Requirements for the verified Windows setup are Git, Node.js 24 and pnpm 11. If needed, install pnpm with `npm install --global pnpm@11` (`npm.cmd` works in PowerShell where script execution is restricted).
 
 ```powershell
-git clone https://github.com/Rutboy/slapps-builder.git
+git clone --config core.autocrlf=false https://github.com/Rutboy/slapps-builder.git
 cd slapps-builder
 pnpm install --frozen-lockfile
 pnpm runtime:static
