@@ -1,23 +1,92 @@
 import type { zh } from "./zh";
 
 export const en: typeof zh = {
+  product: {
+    navigation: "Builder navigation",
+    title: "What will you create?",
+    subtitle: "Turn your ideas into apps you'll actually use.",
+    promptLabel: "App idea",
+    promptPlaceholder: "Describe the app you want to make…",
+    create: "Create app",
+    createShort: "Create app",
+    configureModel: "Set up AI model",
+    modelHelp:
+      "Connect a model to create with AI. You can also import or start with code.",
+    modelName: "AI model: {model}",
+    modelSettings: "AI model settings",
+    import: "Import project",
+    blank: "Start with code",
+    emptyLibrary: "Your apps will appear here after you create or import them.",
+    updated: "Updated {date}",
+    edit: "Edit",
+    run: "Run app",
+    restart: "Restart app",
+    back: "Back to my apps",
+    duplicate: "Duplicate",
+    copyTitle: "Copy of {name}",
+    openCode: "Open in the editor to see the source files.",
+    workspace: "App workspace",
+    chat: "AI chat",
+    chatEmpty: "What would you like to change?",
+    chatHelp: "Describe a change below or open Code to edit the files.",
+    saving: "Saving sources…",
+    saved: "Sources saved locally",
+    saveError: "Save failed. Export your sources.",
+    stopFirst: "Stop generation before switching projects.",
+    entryRequired: "Keep index.html at the project root so the app can open.",
+    unsupportedFile: "This file type is unsupported: {path}.",
+  },
+  generation: {
+    preparing: "Preparing your request…",
+    responding: "The model is responding…",
+    reading: "Inspecting project files…",
+    writing: "Working on project files…",
+    checking: "Checking the project…",
+    repairing: "Fixing issues found during the check…",
+    retrying: "Reconnecting to the model…",
+    completed: "Request finished",
+    partial: "Generation stopped before completion",
+    stopped: "Generation stopped",
+    failed: "Generation failed",
+    working: "Working…",
+    details: "Run details",
+    counts:
+      "Model requests: {requests} · File actions: {tools} · Retries: {retries} · Repairs: {repairs}",
+    tokens: "Tokens in: {input} · Tokens out: {output}",
+    verification: {
+      unchecked: "Runtime check incomplete",
+      passed: "Runtime check passed",
+      failed: "Runtime check found issues",
+    },
+    stops: {
+      model_limit:
+        "The model request limit was reached. Review the current files or send a new request to continue.",
+      tool_limit:
+        "The file action limit was reached. Review the current files or send a new request to continue.",
+      deadline:
+        "The generation time limit was reached. Review the changes and send a new request to continue.",
+      repeated_tool_error:
+        "Several file actions failed. Review their details before trying again.",
+      token_limit:
+        "The task ran out of tokens. Review the result and continue with a smaller request.",
+      output_limit:
+        "The model reached its response limit. Continue with a smaller request.",
+      provider_incomplete:
+        "The model returned an incomplete response. Review the result and try again.",
+      verification_failed:
+        "The runtime check still found an issue. Review Preview or send a targeted fix.",
+    },
+  },
   app: {
     loading: "Loading...",
-    startBuilding: "Start building with slapps builder",
-    startBuildingDesc:
-      "Describe the app you want to create in the left chat box, and AI will generate complete project code for you.",
-    startBuildingDescTablet:
-      "Describe the app you want to create in the chat panel below, and AI will generate complete project code for you.",
-    resources: "slapps builder resources",
-    officialWebsite: "Open Builder upstream",
-    openSourceProject: "slapps builder on GitHub",
+    close: "Close",
   },
   settings: {
     title: "Settings",
     tabs: {
-      model: "Model",
-      storage: "Storage",
-      system: "System",
+      model: "AI model",
+      storage: "Data",
+      system: "Appearance",
       advanced: "Advanced",
     },
     cancel: "Cancel",
@@ -32,12 +101,16 @@ export const en: typeof zh = {
       modelRequired: "Model name is required.",
       modelInvalid: "Model name is invalid or too long.",
     },
-    apiKey: { hint: "Your API key will be saved in local browser settings" },
+    apiKey: {
+      label: "API Key",
+      hint: "Your API key will be saved in local browser settings",
+    },
     apiType: {
       label: "API Type",
       hint: "Select the API provider type",
     },
     apiBaseUrl: {
+      label: "API Base URL",
       hint: "API base URL",
       preview: "Preview",
     },
@@ -51,10 +124,11 @@ export const en: typeof zh = {
       system: "System",
       zh: "中文",
       en: "English",
+      ru: "Русский",
       hint: "Set the display language",
     },
     theme: {
-      label: "Appearance",
+      label: "Theme",
       system: "System",
       light: "Light",
       dark: "Dark",
@@ -62,7 +136,7 @@ export const en: typeof zh = {
     },
     customSystemPrompt: {
       label: "Custom instructions",
-      placeholder: "Reusable instructions for Chat, Plan, and subagents…",
+      placeholder: "Instructions for the AI on every project…",
       tooLong: "Custom instructions must be 32,000 characters or fewer.",
     },
     imageCompression: {
@@ -78,9 +152,9 @@ export const en: typeof zh = {
       outOfRange: "Compression quality must be between 0.01 and 1.00.",
     },
     storage: {
-      label: "Storage Governance",
+      label: "Builder data",
       total: "Estimated usage",
-      conversations: "Conversations",
+      conversations: "Apps",
       snapshots: "Snapshots",
       projectFiles: "Project files",
       attachments: "Attachments",
@@ -104,7 +178,7 @@ export const en: typeof zh = {
     },
     version: { label: "Version", checkUpdate: "Check for updates" },
     reset: {
-      label: "Reset System",
+      label: "Reset Builder data",
       button: "Reset & Clear All Data",
       confirm: "Confirm Reset",
       cancel: "Cancel",
@@ -197,28 +271,20 @@ export const en: typeof zh = {
     projectRoot: "(entire project)",
   },
   empty: {
-    title: "Start with an idea",
-    description:
-      "Tell me who your app is for, what it should do, and the style you like.",
-    referenceHint:
-      "You can also upload a reference screenshot and describe what to keep or change.",
     suggestionsLabel: "Quick suggestions",
     suggestions: {
       portfolio: {
         title: "Personal portfolio",
-        description: "Showcase your work, bio, and contact details",
         prompt:
           "Create a designer portfolio with a personal introduction, a project showcase, and contact details. Use a simple black and white style and make it work on mobile.",
       },
       tasks: {
         title: "Task manager",
-        description: "Set priorities and track completed tasks",
         prompt:
           "Create a personal task manager with task creation, priorities, completion tracking, and filters. Save data locally and keep the interface clear and simple.",
       },
       cafe: {
         title: "Coffee shop website",
-        description: "Introduce your menu and location in three pages",
         prompt:
           "Create a coffee shop website with three pages: home, menu, and location. Use a warm, natural style and make it work on mobile.",
       },
@@ -255,9 +321,8 @@ export const en: typeof zh = {
       readFailed: "Failed to read {name}.",
     },
     projectImport: {
-      title: "Upload Project",
-      description:
-        "Choose a local folder or ZIP to check and import into a separate project conversation.",
+      title: "Import project",
+      description: "Choose a folder or ZIP with a static app.",
       pickFolder: "Choose project folder",
       folderHint: "Read source files, images and fonts from a project",
       pickZip: "Choose ZIP archive",
@@ -265,8 +330,9 @@ export const en: typeof zh = {
       stopFirst: "Stop the active generation before importing a new project.",
       reading: "Reading and checking the project...",
       checked: "Checked and ready to import",
-      previewAfterImport:
-        "Preview starts after import. Compilation or network issues do not affect your imported files.",
+      unsupported:
+        "Choose a static project with an index.html file at the root and supported source files.",
+      previewAfterImport: "Open Preview after import to check the app.",
       assets: "Resource files",
       details: "View details",
       errorDetails: "View error details",
@@ -274,7 +340,7 @@ export const en: typeof zh = {
         "Could not read the project. Check the files and choose it again.",
       importing: "Importing…",
       newConversation:
-        "Import creates a new conversation and keeps your current project and history.",
+        "Import opens a separate app. Your current app and its history are kept.",
       failed:
         "Project import did not finish. Retry or choose the project again.",
       fileSummary: "{count} files · {size}",
@@ -295,34 +361,31 @@ export const en: typeof zh = {
     newApp: "New App",
   },
   header: {
-    sessions: "Sessions",
     settings: "Settings",
   },
   warning: {
-    title: "AI Model Configuration Required",
-    desc: "Please configure your API Key and model settings to get started",
+    title: "Connect an AI model",
+    desc: "Choose a provider and enter its API URL, key, and model name.",
     openSettings: "Open Settings",
   },
   sessions: {
-    title: "Sessions",
-    close: "Close sessions",
+    title: "My apps",
     pinned: "Pinned",
-    normal: "Conversations",
+    normal: "Recent apps",
     archived: "Archived",
     pin: "Pin",
     unpin: "Unpin",
     archive: "Archive",
     unarchive: "Unarchive",
     rename: "Rename",
-    smartRename: "Smart Rename",
     delete: "Delete",
     deleteConfirm:
-      'Delete "{name}"? This also removes its project files and snapshots.',
-    actionsMenu: "Session actions",
+      'Delete "{name}"? This removes its sources and history. Clear its app data before deleting if you want to remove those records.',
+    actionsMenu: "App actions",
     confirmEdit: "Confirm",
     cancelEdit: "Cancel",
-    searchPlaceholder: "Search conversations",
-    emptySearch: "No conversations match.",
+    searchPlaceholder: "Search apps",
+    emptySearch: "No apps match.",
     loadMore: "Show more",
   },
   diff: {
@@ -339,7 +402,7 @@ export const en: typeof zh = {
     placeholder: "Type a command...",
     empty: "No matching commands.",
     actions: {
-      newConversation: "New conversation",
+      newConversation: "Create an app",
       openSettings: "Open settings",
       toggleTheme: "Toggle theme",
       compressContext: "Compress context",
@@ -392,35 +455,6 @@ export const en: typeof zh = {
           "Review the error details. If retry still fails, compress context or check model settings.",
       },
     },
-    generatingVerbs: [
-      "Thinking",
-      "Planning",
-      "Coding",
-      "Building",
-      "Analyzing",
-      "Designing",
-      "Refactoring",
-      "Optimizing",
-      "Debugging",
-      "Compiling",
-      "Rendering",
-      "Structuring",
-      "Generating",
-      "Composing",
-      "Crafting",
-      "Reading",
-      "Decomposing",
-      "Exploring",
-      "Scaffolding",
-      "Wiring",
-      "Styling",
-      "Adapting",
-      "Validating",
-      "Testing",
-      "Previewing",
-      "Syncing",
-      "Finishing",
-    ],
   },
   rollback: {
     rolledBackTo: "Rolled back to:",
@@ -489,8 +523,8 @@ export const en: typeof zh = {
     divider: "Context compressed",
   },
   slash: {
-    new: { name: "/new", desc: "New conversation" },
-    fork: { name: "/fork", desc: "Fork conversation" },
+    new: { name: "/new", desc: "Go to app creation" },
+    fork: { name: "/fork", desc: "Duplicate app" },
     clear: { name: "/clear", desc: "Clear context" },
     reset: { name: "/reset", desc: "Reset project" },
     compact: { name: "/compact", desc: "Compress context" },
@@ -531,8 +565,40 @@ export const en: typeof zh = {
     download: "Download",
   },
   storage: {
+    panel: "App data",
     profile: "Storage profile",
-    panel: "Preview storage",
+    profileA: "Test User A",
+    profileB: "Test User B",
+    diagnostics: "Diagnostics · experimental",
+    profileHelp:
+      "Test profiles separate local test records. Use synthetic data.",
+    persistent: "This app uses local storage through slapps SDK.",
+    noStorage: "This app has no managed storage.",
+    notConnected:
+      "App storage is disconnected. Restart the app if this persists.",
+    frame: "Static preview",
+    javascriptErrors: "JavaScript errors",
+    noPreview:
+      "There is no runnable preview yet. Check for an index.html file at the project root.",
+    previewFailed:
+      "The preview couldn't start. Check that the local Runtime is running and try again.",
+    sdkPreviewFailed:
+      "The SDK app couldn't start. Check the managed SDK link and that the local Runtime is running.",
+    loading: "Opening app…",
+    tryAgain: "Try again",
+    technical: "Technical details",
+    errors: {
+      STORAGE_UNAVAILABLE:
+        "App storage is unavailable. Restart the app and check the local Builder server.",
+      SESSION_EXPIRED:
+        "The storage session ended. Restart the app to reconnect.",
+      TIMEOUT:
+        "Storage took too long to respond. Check the current data and try again.",
+      RATE_LIMITED: "Too many storage requests. Wait a moment and try again.",
+      QUOTA_EXCEEDED:
+        "App storage is full. Free up space in the app and try again.",
+      VALUE_TOO_LARGE: "This value is too large for app storage.",
+    },
     localBuild: "Local SDK development build",
     runtimeError: "Application runtime error",
     showUsage: "Show usage",

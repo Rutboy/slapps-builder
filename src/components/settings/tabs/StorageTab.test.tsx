@@ -69,5 +69,6 @@ describe("StorageTab", () => {
     expect(screen.getByText("Project archives")).toBeInTheDocument();
     expect(screen.getByText("1.0 KB")).toBeInTheDocument();
     expect(screen.getByText("2.5 KB")).toBeInTheDocument();
+    expect(screen.getByText("Reset Builder data")).toBeVisible();
   });
 });

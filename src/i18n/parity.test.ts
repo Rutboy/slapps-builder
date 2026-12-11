@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ru } from "./ru";
 import { en } from "./en";
 import { zh } from "./zh";
 
@@ -29,29 +30,27 @@ function placeholdersOf(text: string): string[] {
 }
 
 const enLeaves: Leaves = new Map();
-const zhLeaves: Leaves = new Map();
 collectLeaves(en, "", enLeaves);
-collectLeaves(zh, "", zhLeaves);
 
-describe("i18n parity", () => {
-  it("defines the same keys in English and Chinese", () => {
-    expect([...zhLeaves.keys()].sort()).toEqual([...enLeaves.keys()].sort());
+describe.each([
+  ["Chinese", zh],
+  ["Russian", ru],
+] as const)("i18n parity in %s", (_name, translations) => {
+  const leaves: Leaves = new Map();
+  collectLeaves(translations, "", leaves);
+
+  it("defines the same keys as English", () => {
+    expect([...leaves.keys()].sort()).toEqual([...enLeaves.keys()].sort());
   });
 
   it("uses the same placeholders for every key", () => {
     const mismatched = [...enLeaves]
-      .filter(([key, text]) => {
-        const other = zhLeaves.get(key);
-        return (
-          other !== undefined &&
-          placeholdersOf(other).join(",") !== placeholdersOf(text).join(",")
-        );
-      })
-      .map(([key, text]) => ({
-        key,
-        en: placeholdersOf(text),
-        zh: placeholdersOf(zhLeaves.get(key) ?? ""),
-      }));
+      .filter(
+        ([key, text]) =>
+          placeholdersOf(leaves.get(key) ?? "").join(",") !==
+          placeholdersOf(text).join(","),
+      )
+      .map(([key]) => key);
     expect(mismatched).toEqual([]);
   });
 });

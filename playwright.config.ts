@@ -12,6 +12,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     channel: edge ? "msedge" : undefined,
     baseURL,
+    locale: "en-US",
     serviceWorkers: "block",
     launchOptions: { args: ["--disable-background-networking"] },
   },

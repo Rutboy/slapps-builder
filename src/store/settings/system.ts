@@ -1,6 +1,6 @@
 import type { StateCreator } from "zustand";
 
-export type Language = "system" | "zh" | "en";
+export type Language = "system" | "zh" | "en" | "ru";
 export type Theme = "system" | "light" | "dark";
 
 export const IMAGE_COMPRESSION_DEFAULT_QUALITY = 0.85;

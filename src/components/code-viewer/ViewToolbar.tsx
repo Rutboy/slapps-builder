@@ -7,17 +7,14 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { saveAs } from "file-saver";
 import { useT } from "../../i18n";
-import type { PreviewView, ProjectAssets, ProjectFiles } from "@/types";
+import type { PreviewView } from "@/types";
 import type { ReactNode } from "react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { buildProjectZip } from "@/lib/project-assets/archive";
-import { ProjectSourceDownload } from "./ProjectSourceDownload";
 
 export type ViewMode = "preview" | "code";
 export type DeviceSize = PreviewView;
@@ -27,18 +24,8 @@ interface ViewToolbarProps {
   onViewModeChange: (mode: ViewMode) => void;
   deviceSize: DeviceSize;
   onDeviceSizeChange: (size: DeviceSize) => void;
-  files: ProjectFiles;
-  assets?: ProjectAssets;
   previewEnabled?: boolean;
   onReloadPreview?: () => void;
-  isGenerating?: boolean;
-}
-
-export async function downloadProjectAsZip(
-  files: ProjectFiles,
-  assets: ProjectAssets = {},
-): Promise<void> {
-  saveAs(await buildProjectZip(files, assets), "project.zip");
 }
 
 function ToolbarIconButton({
@@ -118,23 +105,21 @@ export function ViewToolbar({
   onViewModeChange,
   deviceSize,
   onDeviceSizeChange,
-  files,
-  assets = {},
   previewEnabled = true,
   onReloadPreview,
-  isGenerating = false,
 }: ViewToolbarProps) {
   const t = useT();
   return (
     <div
       data-testid="view-toolbar"
-      className="min-h-14 border-b bg-background px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10"
+      className="z-10 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-2.5 py-1.5 sm:px-4"
     >
       <div className="flex items-center gap-1 p-0.5 rounded-lg border">
         {previewEnabled && (
           <Button
             variant={viewMode === "preview" ? "secondary" : "ghost"}
             size="sm"
+            aria-pressed={viewMode === "preview"}
             onClick={() => onViewModeChange("preview")}
             className="gap-2"
           >
@@ -145,6 +130,7 @@ export function ViewToolbar({
         <Button
           variant={viewMode === "code" ? "secondary" : "ghost"}
           size="sm"
+          aria-pressed={viewMode === "code"}
           onClick={() => onViewModeChange("code")}
           className="gap-2"
         >
@@ -152,7 +138,7 @@ export function ViewToolbar({
           {t.toolbar.code}
         </Button>
       </div>
-      {viewMode === "preview" ? (
+      {viewMode === "preview" && (
         <div className="ml-auto flex items-center gap-1">
           {onReloadPreview && (
             <ToolbarIconButton
@@ -167,11 +153,6 @@ export function ViewToolbar({
             onChange={onDeviceSizeChange}
           />
         </div>
-      ) : (
-        <ProjectSourceDownload
-          isGenerating={isGenerating}
-          onDownloadSource={() => downloadProjectAsZip(files, assets)}
-        />
       )}
     </div>
   );

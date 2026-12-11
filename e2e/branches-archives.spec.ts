@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 
 // Use the installed browser for the same browser checks in local development.
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL });
@@ -104,6 +104,7 @@ test("restores both branches and downloads immutable OPFS project versions", asy
       bytes: Array.from(bytes),
     };
   });
+  await openActiveProject(page);
   await expect(
     page.getByText("Built checkpoint D", { exact: true }),
   ).toBeVisible();
@@ -161,6 +162,8 @@ test("restores both branches and downloads immutable OPFS project versions", asy
   expect(zip.file("only-d.txt")).toBeNull();
 
   await page.reload();
+  await waitForAppReady(page);
+  await openActiveProject(page);
   await expect(
     page.getByText("Built checkpoint C", { exact: true }),
   ).toBeVisible();

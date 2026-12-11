@@ -25,9 +25,9 @@ describe("MarkdownContent URL guards", () => {
     expect(normalizeMarkdownImageSrc("https://example.com/image.png")).toBe(
       "https://example.com/image.png",
     );
-    expect(
-      normalizeMarkdownImageSrc("data:image/png;base64,aGVsbG8="),
-    ).toBe("data:image/png;base64,aGVsbG8=");
+    expect(normalizeMarkdownImageSrc("data:image/png;base64,aGVsbG8=")).toBe(
+      "data:image/png;base64,aGVsbG8=",
+    );
     expect(
       normalizeMarkdownImageSrc(
         "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+",
@@ -52,7 +52,7 @@ describe("MarkdownContent URL guards", () => {
       ),
     );
 
-    expect(markup).toMatch(/aria-label="(?:Copy|复制)"/);
+    expect(markup).toMatch(/aria-label="(?:Copy|复制|Копировать)"/);
     expect(markup).toContain('role="status"');
     expect(markup).toContain('aria-live="polite"');
   });

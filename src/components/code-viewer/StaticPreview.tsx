@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ProjectAssets, ProjectFiles } from "../../types";
 import { staticProjectError } from "../../lib/static-profile";
 import {
@@ -12,6 +18,7 @@ import {
   type TestProfile,
 } from "../../lib/project-runtime/storage-bridge";
 import { StorageControls } from "./StorageControls";
+import { Button } from "../ui/button";
 import { useT } from "../../i18n";
 
 function StaticFrame({
@@ -22,19 +29,24 @@ function StaticFrame({
   app,
   profile,
   viewer,
-}: PublishedSnapshot & { app: string; profile: TestProfile; viewer: string }) {
+  onControl,
+}: PublishedSnapshot & {
+  app: string;
+  profile: TestProfile;
+  viewer: string;
+  onControl: (id: string, controls: Controls | undefined) => void;
+}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const { storage: labels } = useT();
   const [errors, setErrors] = useState<string[]>([]);
-  const [controls, setControls] = useState<Controls>();
   useLayoutEffect(() => {
     if (!proof || !frame.current) return;
     return bindStorageFrame(
       frame.current,
       { app, profile, viewer, snapshot: id, proof },
-      setControls,
+      (controls) => onControl(id, controls),
     );
-  }, [app, id, profile, proof, viewer]);
+  }, [app, id, onControl, profile, proof, viewer]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (
@@ -69,10 +81,9 @@ function StaticFrame({
           {labels.localBuild}
         </p>
       )}
-      {controls && <StorageControls controls={controls} />}
       <iframe
         ref={frame}
-        title="Static preview"
+        title={labels.frame}
         className="min-h-0 w-full flex-1 border-0 bg-white"
         src={url}
         sandbox="allow-scripts"
@@ -81,7 +92,7 @@ function StaticFrame({
       {errors.length > 0 && (
         <div
           role="log"
-          aria-label="JavaScript errors"
+          aria-label={labels.javascriptErrors}
           className="max-h-28 overflow-auto border-t p-2 text-sm text-destructive"
         >
           {errors.map((error) => (
@@ -100,11 +111,15 @@ export function StaticPreview({
   files,
   assets,
   revision,
+  onReload,
+  showData = false,
 }: {
   app: string;
   files: ProjectFiles;
   assets: ProjectAssets;
   revision: number;
+  onReload: () => void;
+  showData?: boolean;
 }) {
   const unsupported = staticProjectError(files);
   const { storage: labels } = useT();
@@ -120,6 +135,15 @@ export function StaticPreview({
     revision: number;
   }>();
   const [error, setError] = useState<string>();
+  const [control, setControl] = useState<{ id: string; controls: Controls }>();
+  const onControl = useCallback(
+    (id: string, controls: Controls | undefined) => {
+      setControl((current) =>
+        controls ? { id, controls } : current?.id === id ? undefined : current,
+      );
+    },
+    [],
+  );
   const usesStorage = inspectProjectDependencies(files).libraries.some(
     ({ id }) => id === "slapps-sdk",
   );
@@ -156,37 +180,75 @@ export function StaticPreview({
   const problem = unsupported ?? error;
   if (problem)
     return (
-      <p role="alert" className="p-4 text-sm text-destructive">
-        {problem}
-      </p>
+      <div className="grid min-h-0 flex-1 place-content-center gap-3 overflow-auto px-6 py-5 text-center">
+        <p role="alert" className="text-sm text-destructive">
+          {unsupported
+            ? labels.noPreview
+            : usesStorage
+              ? labels.sdkPreviewFailed
+              : labels.previewFailed}
+        </p>
+        {!unsupported && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onReload}
+            className="mx-auto"
+          >
+            {labels.tryAgain}
+          </Button>
+        )}
+        <details className="max-w-md break-words text-xs text-muted-foreground">
+          <summary className="cursor-pointer">{labels.technical}</summary>
+          <p className="pt-1">{problem}</p>
+        </details>
+      </div>
     );
   const current =
     snapshot &&
+    snapshot.revision === revision &&
+    snapshot.profile === profile &&
     (!snapshot.published.proof ||
-      (snapshot.profile === profile &&
-        snapshot.files === files &&
-        snapshot.assets === assets &&
-        snapshot.revision === revision))
+      (snapshot.files === files && snapshot.assets === assets))
       ? snapshot
       : undefined;
+  const readyControl =
+    current && control?.id === current.published.id ? control : undefined;
   return (
     <>
-      {usesStorage && (
-        <label className="flex shrink-0 items-center gap-2 border-b px-3 py-1 text-sm">
-          {labels.profile}
-          <select
-            className="rounded border bg-background px-2 py-1"
-            value={profile}
-            onChange={(event) => {
-              const next = event.target.value === "B" ? "B" : "A";
-              sessionStorage.setItem("slapps-test-profile", next);
-              setProfile(next);
-            }}
-          >
-            <option value="A">Test User A</option>
-            <option value="B">Test User B</option>
-          </select>
-        </label>
+      {(usesStorage || showData) && (
+        <StorageControls
+          session={readyControl}
+          usesStorage={usesStorage}
+          onCleared={onReload}
+          diagnostics={
+            usesStorage && (
+              <details className="mt-2 border-t pt-2">
+                <summary className="w-fit cursor-pointer">
+                  {labels.diagnostics}
+                </summary>
+                <label className="mt-2 flex flex-wrap items-center gap-2">
+                  {labels.profile}
+                  <select
+                    className="rounded-md border bg-background px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring"
+                    value={profile}
+                    onChange={(event) => {
+                      const next = event.target.value === "B" ? "B" : "A";
+                      sessionStorage.setItem("slapps-test-profile", next);
+                      setProfile(next);
+                    }}
+                  >
+                    <option value="A">{labels.profileA}</option>
+                    <option value="B">{labels.profileB}</option>
+                  </select>
+                </label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {labels.profileHelp}
+                </p>
+              </details>
+            )
+          }
+        />
       )}
       {current ? (
         <StaticFrame
@@ -195,10 +257,14 @@ export function StaticPreview({
           app={app}
           profile={profile}
           viewer={viewer}
+          onControl={onControl}
         />
       ) : (
-        <p role="status" className="p-4 text-sm">
-          Preparing static preview…
+        <p
+          role="status"
+          className="grid min-h-0 flex-1 place-content-center p-4 text-sm text-muted-foreground"
+        >
+          {labels.loading}
         </p>
       )}
     </>

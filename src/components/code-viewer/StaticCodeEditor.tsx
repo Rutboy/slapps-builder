@@ -10,10 +10,22 @@ import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import {
   defaultHighlightStyle,
+  HighlightStyle,
   syntaxHighlighting,
 } from "@codemirror/language";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+
+const editorHighlight = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((style) =>
+    typeof style.color === "string"
+      ? {
+          ...style,
+          color: `color-mix(in srgb, ${style.color}, var(--foreground) 68%)`,
+        }
+      : style,
+  ),
+);
 
 const editorTheme = EditorView.theme({
   "&": { height: "100%" },
@@ -81,7 +93,7 @@ export function StaticCodeEditor({
         lineNumbers(),
         editorTheme,
         history(),
-        syntaxHighlighting(defaultHighlightStyle),
+        syntaxHighlighting(editorHighlight),
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         editable.current.of(EditorState.readOnly.of(props.readOnly)),
         EditorView.contentAttributes.of({

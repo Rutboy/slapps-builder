@@ -50,12 +50,11 @@ describe("SettingsDialog UI recovery", () => {
       onSaveSystem,
     });
 
-    await user.click(screen.getByRole("tab", { name: "System" }));
+    await user.click(screen.getByRole("tab", { name: "Appearance" }));
     await user.click(
-      within(screen.getByRole("group", { name: "Appearance" })).getByRole(
-        "button",
-        { name: "Dark" },
-      ),
+      within(screen.getByRole("group", { name: "Theme" })).getByRole("button", {
+        name: "Dark",
+      }),
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -76,14 +75,13 @@ describe("SettingsDialog UI recovery", () => {
       onSaveSystem,
     });
 
-    await user.click(screen.getByRole("tab", { name: "System" }));
+    await user.click(screen.getByRole("tab", { name: "Appearance" }));
     await user.click(
-      within(screen.getByRole("group", { name: "Appearance" })).getByRole(
-        "button",
-        { name: "Dark" },
-      ),
+      within(screen.getByRole("group", { name: "Theme" })).getByRole("button", {
+        name: "Dark",
+      }),
     );
-    await user.click(screen.getByRole("tab", { name: "Model" }));
+    await user.click(screen.getByRole("tab", { name: "AI model" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).not.toHaveBeenCalled();
@@ -103,13 +101,13 @@ describe("SettingsDialog UI recovery", () => {
       }),
     });
 
-    await user.click(screen.getByRole("tab", { name: "Model" }));
+    await user.click(screen.getByRole("tab", { name: "AI model" }));
     await user.clear(screen.getByLabelText("API Key"));
-    await user.click(screen.getByRole("tab", { name: "System" }));
+    await user.click(screen.getByRole("tab", { name: "Appearance" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Model" })).toHaveAttribute(
+      expect(screen.getByRole("tab", { name: "AI model" })).toHaveAttribute(
         "data-state",
         "active",
       );

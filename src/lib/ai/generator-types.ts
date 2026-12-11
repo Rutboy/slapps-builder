@@ -231,6 +231,7 @@ export interface GeneratorEvents {
     toolCallId: string,
     output?: ToolExecutionOutput,
   ) => void;
+  onRepair?: () => void;
   onFileChange?: (files: ProjectFiles, changes: FileChange[]) => void;
   onComplete?: (result: GenerateResult) => void;
   onError?: (error: Error) => void;

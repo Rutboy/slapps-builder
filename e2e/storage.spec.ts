@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import JSZip from "jszip";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 import { localPorts } from "../scripts/local-ports.mjs";
 import type { useConversationStore } from "../src/store/conversation";
 type Sdk = {
@@ -18,7 +18,19 @@ type Sdk = {
 };
 const preview = (page: Page) =>
   page.frameLocator('iframe[title="Static preview"]');
-const profile = (page: Page) => page.getByLabel("Storage profile");
+async function selectProfile(page: Page, value: "A" | "B") {
+  const profile = page.getByLabel("Storage profile");
+  const data = page.getByText("App data", { exact: true });
+  if (
+    !(await page
+      .getByText("Diagnostics · experimental", { exact: true })
+      .isVisible())
+  )
+    await data.click();
+  if (!(await profile.isVisible()))
+    await page.getByText("Diagnostics · experimental", { exact: true }).click();
+  await profile.selectOption(value);
+}
 const { builderPort, runtimePort } = localPorts();
 const origin = "http://localhost:" + builderPort;
 const localOrigins = [origin, "http://127.0.0.1:" + runtimePort];
@@ -39,7 +51,7 @@ async function loadFixture(name: string) {
 }
 
 async function newProject(page: Page, html: string, title: string) {
-  return page.evaluate(
+  const id = await page.evaluate(
     async ({ html, title }) => {
       const module = "/src/store/conversation.ts";
       const store: typeof useConversationStore = (await import(module))
@@ -52,6 +64,10 @@ async function newProject(page: Page, html: string, title: string) {
     },
     { html, title },
   );
+  if (await page.getByRole("heading", { name: "My apps" }).isVisible()) {
+    await openActiveProject(page);
+  }
+  return id;
 }
 
 async function revise(page: Page, html: string) {
@@ -166,6 +182,8 @@ for (const fixture of fixtures) {
       keys: [fixture.key],
     });
     await page.reload();
+    await waitForAppReady(page);
+    await openActiveProject(page);
     await ready(page);
     await fixture.verify(preview(page), true);
     const before = await recordRevision(page, "storage-before-edit");
@@ -203,18 +221,18 @@ for (const fixture of fixtures) {
       await ready(page);
       await fixture.verify(preview(page), true);
     }
-    await profile(page).selectOption("B");
+    await selectProfile(page, "B");
     await ready(page);
     await fixture.verify(preview(page), false);
     if (fixture.name === "game") {
       await playRound(preview(page), 1);
       await expect(preview(page).getByTestId("best")).toHaveText("1");
     }
-    await profile(page).selectOption("A");
+    await selectProfile(page, "A");
     await ready(page);
     await fixture.verify(preview(page), true);
     if (fixture.name === "game") {
-      await profile(page).selectOption("B");
+      await selectProfile(page, "B");
       await ready(page);
       await expect(preview(page).getByTestId("best")).toHaveText("1");
     } else {
@@ -223,6 +241,8 @@ for (const fixture of fixtures) {
       await preview(page).getByRole("button", { name: deleteLabel }).click();
       await fixture.verify(preview(page), false);
       await page.reload();
+      await waitForAppReady(page);
+      await openActiveProject(page);
       await ready(page);
       await fixture.verify(preview(page), false);
     }
@@ -324,7 +344,7 @@ test("isolates separate projects, rejects direct iframe storage and manages only
   }, original);
   await ready(page);
   await fixtures[0].verify(preview(page), true);
-  await page.getByText("Preview storage", { exact: true }).click();
+  await page.getByText("App data", { exact: true }).click();
   await page.getByRole("button", { name: "Show usage" }).click();
   await expect(page.getByText(/1 keys .* bytes/)).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
@@ -396,23 +416,23 @@ test("isolates separate projects, rejects direct iframe storage and manages only
   await ready(page);
   await fixtures[0].verify(preview(page), true);
 
-  await profile(page).selectOption("B");
+  await selectProfile(page, "B");
   await ready(page);
-  await expect(
-    page.getByText("Preview storage", { exact: true }),
-  ).toBeVisible();
-  await page.getByText("Preview storage", { exact: true }).click();
+  await expect(page.getByText("App data", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show usage" }).click();
   await expect(page.getByText(/0 keys .* bytes/)).toBeVisible();
-  await profile(page).selectOption("A");
+  await selectProfile(page, "A");
   await ready(page);
-  await page.getByText("Preview storage", { exact: true }).click();
   await page.getByRole("button", { name: "Delete data", exact: true }).click();
   await page
     .getByRole("button", { name: "Confirm deletion", exact: true })
     .click();
+  await ready(page);
+  await page.getByRole("button", { name: "Show usage" }).click();
   await expect(page.getByText(/0 keys .* bytes/)).toBeVisible();
   await page.reload();
+  await waitForAppReady(page);
+  await openActiveProject(page);
   await ready(page);
   await fixtures[0].verify(preview(page), false);
 });
@@ -580,6 +600,8 @@ test("all three fixture records survive restarting both local servers", async ({
         const { useConversationStore } = await import(path);
         useConversationStore.getState().switchConversation(activeId);
       }, id);
+      if (await page.getByRole("heading", { name: "My apps" }).isVisible())
+        await openActiveProject(page);
       await ready(page);
       await fixture.verify(preview(page), true);
     }

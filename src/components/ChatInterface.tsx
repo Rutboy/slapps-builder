@@ -12,7 +12,6 @@ import {
 import { ChatHeader } from "./chat/ChatHeader";
 import { ScrollArea } from "./ui/scroll-area";
 import { ChatInput } from "./chat/ChatInput";
-import { EmptyState } from "./chat/EmptyState";
 import { MessageBubble } from "./chat/MessageBubble";
 import {
   BranchHistoryDialog,
@@ -24,7 +23,6 @@ import {
 } from "./chat/ProjectArchiveCard";
 import { GeneratingIndicator } from "./chat/GeneratingIndicator";
 import { SettingsWarning } from "./chat/SettingsWarning";
-import { SessionListOverlay } from "./chat/SessionListOverlay";
 import { ResetProjectConfirmDialog } from "./chat/ResetProjectConfirmDialog";
 import {
   RollbackHint,
@@ -55,10 +53,9 @@ import type {
   PendingUserInstruction,
 } from "../types";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type {
-  ProjectImportCommitResult,
-  StagedProjectImport,
-} from "../lib/utils/project-import";
+import { AppLayout } from "./AppLayout";
+import type { AppLayoutMode } from "../hooks/useAppLayout";
+import type { GenerationActivity } from "../hooks/useGenerator";
 
 const EMPTY_SNAPSHOTS: ProjectSnapshot[] = [];
 const DiffModal = lazy(() =>
@@ -81,6 +78,13 @@ const PermissionRequestDialog = lazy(() =>
 );
 
 interface ChatInterfaceProps {
+  layout: AppLayoutMode;
+  workspace?: ReactNode;
+  sourceAction?: ReactNode;
+  onOpenLibrary: () => void;
+  onOpenPrompt: () => void;
+  onLaunch?: () => void;
+  activity?: GenerationActivity;
   messages: Message[];
   isGenerating: boolean;
   isThinkingStreaming?: boolean;
@@ -93,15 +97,9 @@ interface ChatInterfaceProps {
   onStop: () => void;
   onOpenSettings: () => void;
   onSetFiles: (files: ProjectFiles) => void;
-  onImportProject: (
-    project: StagedProjectImport,
-    signal?: AbortSignal,
-  ) => Promise<ProjectImportCommitResult> | ProjectImportCommitResult;
+  onOpenProjectImport: () => void;
   onReloadPreview: () => void;
-  isProjectInitialized: boolean;
   projectSupportsGeneration?: boolean;
-  showInlinePreview: boolean;
-  inlineWorkspace?: ReactNode;
   onCompressContext: () => Promise<void>;
   onRetry: () => Promise<void>;
   onContinue: () => Promise<void>;
@@ -147,6 +145,13 @@ async function restoreAvailableAttachments(
 }
 
 export function ChatInterface({
+  layout,
+  workspace,
+  sourceAction,
+  onOpenLibrary,
+  onOpenPrompt,
+  onLaunch,
+  activity,
   messages,
   isGenerating,
   isThinkingStreaming = false,
@@ -156,12 +161,9 @@ export function ChatInterface({
   onStop,
   onOpenSettings,
   onSetFiles,
-  onImportProject,
+  onOpenProjectImport,
   onReloadPreview,
-  isProjectInitialized,
   projectSupportsGeneration = true,
-  showInlinePreview,
-  inlineWorkspace,
   onCompressContext,
   onRetry,
   onContinue,
@@ -178,7 +180,6 @@ export function ChatInterface({
   >(null);
   const [isSubmittingInstruction, setIsSubmittingInstruction] = useState(false);
   const instructionSubmissionRef = useRef<symbol | null>(null);
-  const [showSessionList, setShowSessionList] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesViewportRef = useRef<HTMLDivElement>(null);
   const virtualListRef = useRef<HTMLDivElement>(null);
@@ -320,7 +321,7 @@ export function ChatInterface({
       setInput("");
       switch (cmd) {
         case "new":
-          useConversationStore.getState().createConversation();
+          onOpenPrompt();
           break;
         case "fork":
           useConversationStore.getState().forkConversation();
@@ -379,6 +380,7 @@ export function ChatInterface({
       }
     },
     [
+      onOpenPrompt,
       onCompressContext,
       onRetry,
       onContinue,
@@ -476,15 +478,6 @@ export function ChatInterface({
     shouldVirtualizeMessages,
     messageVirtualizer,
   ]);
-
-  useEffect(() => {
-    if (!showSessionList) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowSessionList(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [showSessionList]);
 
   const handleWithdrawLastMessage = useCallback(async () => {
     if (!onWithdrawLastMessage || !canWithdrawLastMessage) {
@@ -717,283 +710,282 @@ export function ChatInterface({
     );
   };
 
+  const chat = (
+    <section
+      aria-label={t.product.chat}
+      className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card"
+    >
+      <ScrollArea
+        viewportRef={messagesViewportRef}
+        viewportProps={{
+          className:
+            mergedMessages.length === 0 && hasConfiguredModelRuntime
+              ? "[&>div]:h-full"
+              : undefined,
+        }}
+        className="flex-1"
+        contentClassName="flex min-h-full flex-col space-y-4 p-4 pb-0"
+        onScroll={updateAutoScrollIntent}
+      >
+        {!hasConfiguredModelRuntime && (
+          <SettingsWarning onOpenSettings={onOpenSettings} />
+        )}
+
+        {mergedMessages.length === 0 && hasConfiguredModelRuntime && (
+          <div className="my-auto px-2 py-6 text-center">
+            <h2 className="text-sm font-semibold">{t.product.chatEmpty}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              {t.product.chatHelp}
+            </p>
+          </div>
+        )}
+
+        {shouldVirtualizeMessages ? (
+          <div
+            ref={virtualListRef}
+            className="relative w-full"
+            style={{ height: messageVirtualizer.getTotalSize() }}
+          >
+            {messageVirtualizer.getVirtualItems().map((virtualRow) => (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={measureMessageElement}
+                className="absolute left-0 top-0 w-full pb-4"
+                style={{
+                  transform: `translateY(${virtualRow.start - virtualScrollMargin}px)`,
+                }}
+              >
+                {renderMergedMessage(
+                  mergedMessages[virtualRow.index],
+                  virtualRow.index,
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          mergedMessages.map((message, index) => (
+            <div key={message.instructionId ?? message.id}>
+              {renderMergedMessage(message, index)}
+            </div>
+          ))
+        )}
+
+        {activeId &&
+          snapshots
+            .filter(
+              (snapshot) =>
+                !mergedMessages.some(
+                  (message) => message.id === snapshot.messageId,
+                ),
+            )
+            .map((snapshot) => (
+              <ProjectArchiveCard
+                key={snapshot.id}
+                conversationId={activeId}
+                snapshotId={snapshot.id}
+                labels={t.projectArchives}
+              />
+            ))}
+
+        {rollbackError && (
+          <p role="alert" className="text-sm text-destructive">
+            {rollbackError}
+          </p>
+        )}
+        {rollbackInfo && !isGenerating && (
+          <RollbackHint
+            label={rollbackInfo.label}
+            onDismiss={() => setRollbackInfo(null)}
+          />
+        )}
+
+        {!isGenerating &&
+          messages.length > 0 &&
+          messages[messages.length - 1].role === "assistant" &&
+          messages[messages.length - 1].isError &&
+          (messages[messages.length - 1].errorKind === "context_length" ||
+            (typeof messages[messages.length - 1].content === "string" &&
+              (messages[messages.length - 1].content as string).includes(
+                "context_length_exceeded",
+              ))) && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-500/20 text-xs text-orange-700 dark:text-orange-400">
+              <span>{t.compress.hint}</span>
+              <button
+                onClick={() => onCompressContext()}
+                className="ml-auto shrink-0 px-2 py-1 rounded bg-orange-500 text-white text-xs hover:bg-orange-600 transition-colors cursor-pointer"
+              >
+                {t.compress.button}
+              </button>
+            </div>
+          )}
+
+        <div ref={messagesEndRef} />
+      </ScrollArea>
+
+      <div className="relative shrink-0">
+        {!hasPendingInteraction && (isGenerating || activity) && (
+          <GeneratingIndicator activity={activity} busy={isGenerating} />
+        )}
+        {instructionSubmitError && (
+          <p role="alert" className="px-3 pt-2 text-xs text-destructive">
+            {instructionSubmitError}
+          </p>
+        )}
+        <ChatInput
+          inputRef={inputRef}
+          input={input}
+          onChange={setInput}
+          onSubmit={handleSubmit}
+          onStop={onStop}
+          isGenerating={isGenerating}
+          isSubmitting={isSubmittingInstruction}
+          isQuestionnairePending={pendingProjectPermission !== null}
+          projectSupportsGeneration={projectSupportsGeneration}
+          attachmentRestoreWarning={attachmentRestoreWarning ?? undefined}
+          messages={messages}
+          attachments={attachments}
+          onAttachmentsChange={setAttachments}
+          onOpenProjectImport={onOpenProjectImport}
+          onSlashCommand={handleSlashCommand}
+        />
+      </div>
+    </section>
+  );
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <div className="contents" inert={pendingProjectPermission !== null}>
+    <main className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        inert={hasPendingInteraction}
+      >
         <ChatHeader
           isGenerating={isGenerating}
           onOpenSettings={onOpenSettings}
-          onToggleSessionList={() => setShowSessionList(true)}
+          onOpenLibrary={onOpenLibrary}
+          sourceAction={sourceAction}
+          onLaunch={onLaunch}
           onOpenPermissionActivity={() => setShowPermissionActivity(true)}
           onOpenSnapshotHistory={() => setShowSnapshotHistory(true)}
           permissionActivityCount={permissionActivityCount}
           snapshotCount={snapshots.length}
         />
-
-        {showSessionList && (
-          <SessionListOverlay
-            closeLabel={t.sessions.close}
-            onClose={() => setShowSessionList(false)}
-          />
-        )}
-
-        <ScrollArea
-          viewportRef={messagesViewportRef}
-          viewportProps={{
-            className:
-              mergedMessages.length === 0 && hasConfiguredModelRuntime
-                ? "[&>div]:h-full"
-                : undefined,
-          }}
-          className="flex-1"
-          contentClassName="flex min-h-full flex-col space-y-4 p-4 pb-0"
-          onScroll={updateAutoScrollIntent}
-        >
-          {!hasConfiguredModelRuntime && (
-            <SettingsWarning onOpenSettings={onOpenSettings} />
-          )}
-
-          {mergedMessages.length === 0 && hasConfiguredModelRuntime && (
-            <EmptyState
-              onSelectSuggestion={(text) => {
-                setInput(text);
-                inputRef.current?.focus();
-              }}
-            />
-          )}
-
-          {shouldVirtualizeMessages ? (
-            <div
-              ref={virtualListRef}
-              className="relative w-full"
-              style={{ height: messageVirtualizer.getTotalSize() }}
-            >
-              {messageVirtualizer.getVirtualItems().map((virtualRow) => (
-                <div
-                  key={virtualRow.key}
-                  data-index={virtualRow.index}
-                  ref={measureMessageElement}
-                  className="absolute left-0 top-0 w-full pb-4"
-                  style={{
-                    transform: `translateY(${virtualRow.start - virtualScrollMargin}px)`,
-                  }}
-                >
-                  {renderMergedMessage(
-                    mergedMessages[virtualRow.index],
-                    virtualRow.index,
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            mergedMessages.map((message, index) => (
-              <div key={message.instructionId ?? message.id}>
-                {renderMergedMessage(message, index)}
-              </div>
-            ))
-          )}
-
-          {showInlinePreview && inlineWorkspace && (
-            <div className="h-160 shrink-0 overflow-hidden rounded-lg border bg-background">
-              {inlineWorkspace}
-            </div>
-          )}
-
-          {activeId &&
-            snapshots
-              .filter(
-                (snapshot) =>
-                  !mergedMessages.some(
-                    (message) => message.id === snapshot.messageId,
-                  ),
-              )
-              .map((snapshot) => (
-                <ProjectArchiveCard
-                  key={snapshot.id}
-                  conversationId={activeId}
-                  snapshotId={snapshot.id}
-                  labels={t.projectArchives}
-                />
-              ))}
-          {isGenerating && !hasPendingInteraction && <GeneratingIndicator />}
-
-          {rollbackError && (
-            <p role="alert" className="text-sm text-destructive">
-              {rollbackError}
-            </p>
-          )}
-          {rollbackInfo && !isGenerating && (
-            <RollbackHint
-              label={rollbackInfo.label}
-              onDismiss={() => setRollbackInfo(null)}
-            />
-          )}
-
-          {!isGenerating &&
-            messages.length > 0 &&
-            messages[messages.length - 1].role === "assistant" &&
-            messages[messages.length - 1].isError &&
-            (messages[messages.length - 1].errorKind === "context_length" ||
-              (typeof messages[messages.length - 1].content === "string" &&
-                (messages[messages.length - 1].content as string).includes(
-                  "context_length_exceeded",
-                ))) && (
-              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-500/20 text-xs text-orange-700 dark:text-orange-400">
-                <span>{t.compress.hint}</span>
-                <button
-                  onClick={() => onCompressContext()}
-                  className="ml-auto shrink-0 px-2 py-1 rounded bg-orange-500 text-white text-xs hover:bg-orange-600 transition-colors cursor-pointer"
-                >
-                  {t.compress.button}
-                </button>
-              </div>
-            )}
-
-          <div ref={messagesEndRef} />
-        </ScrollArea>
-
-        <div className="relative shrink-0">
-          {instructionSubmitError && (
-            <p role="alert" className="px-3 pt-2 text-xs text-destructive">
-              {instructionSubmitError}
-            </p>
-          )}
-          <ChatInput
-            inputRef={inputRef}
-            input={input}
-            onChange={setInput}
-            onSubmit={handleSubmit}
-            onStop={onStop}
-            isGenerating={isGenerating}
-            isSubmitting={isSubmittingInstruction}
-            isQuestionnairePending={pendingProjectPermission !== null}
-            projectSupportsGeneration={projectSupportsGeneration}
-            attachmentRestoreWarning={attachmentRestoreWarning ?? undefined}
-            messages={messages}
-            attachments={attachments}
-            onAttachmentsChange={setAttachments}
-            onImportProject={onImportProject}
-            hasExistingProject={isProjectInitialized}
-            onSlashCommand={handleSlashCommand}
-          />
+        <div className="min-h-0 flex-1">
+          <AppLayout layout={layout} chat={chat} workspace={workspace} />
         </div>
-
-        {diffMessageId && activeId && (
-          <Suspense fallback={null}>
-            <DiffModal
-              conversationId={activeId}
-              messageId={diffMessageId}
-              onClose={() => setDiffMessageId(null)}
-            />
-          </Suspense>
-        )}
-
-        {branchMessageId && activeId && (
-          <BranchHistoryDialog
-            conversationId={activeId}
-            messageId={branchMessageId}
-            error={branchError}
-            onClose={() => setBranchMessageId(null)}
-            onSwitch={(branchId) => {
-              try {
-                if (isGenerating) onStop();
-                flushSnapshotUpdate();
-                useConversationStore
-                  .getState()
-                  .switchBranch(activeId, branchId);
-                setBranchMessageId(null);
-                setBranchError(null);
-                setRollbackInfo(null);
-                onReloadPreview();
-              } catch (error) {
-                setBranchError(
-                  error instanceof Error ? error.message : t.branches.error,
-                );
-              }
-            }}
-          />
-        )}
-
-        {showSnapshotHistory && activeId && (
-          <Suspense fallback={null}>
-            <SnapshotHistoryDialog
-              conversationId={activeId}
-              messages={messages}
-              onClose={() => setShowSnapshotHistory(false)}
-              onShowDiff={handleShowDiffFromHistory}
-              onRollback={handleRollbackFromHistory}
-            />
-          </Suspense>
-        )}
-
-        {showPermissionActivity && activeId && (
-          <Suspense fallback={null}>
-            <PermissionActivityDialog
-              open
-              conversationId={activeId}
-              onClose={() => setShowPermissionActivity(false)}
-            />
-          </Suspense>
-        )}
-
-        {pendingProjectPermission && (
-          <Suspense fallback={null}>
-            <PermissionRequestDialog
-              open
-              operation={pendingProjectPermission.request.operation}
-              paths={
-                pendingProjectPermission.request.affectedPaths.length > 0
-                  ? pendingProjectPermission.request.affectedPaths
-                  : [t.permissionRequest.projectRoot]
-              }
-              count={pendingProjectPermission.request.affectedCount}
-              eligibleForSession={
-                pendingProjectPermission.request.sessionEligible
-              }
-              commonParent={pendingProjectPermission.commonParent}
-              submitting={pendingProjectPermission.submitting}
-              error={pendingProjectPermission.error}
-              labels={t.permissionRequest}
-              onDeny={() =>
-                useProjectPermissionStore
-                  .getState()
-                  .submitDecision(pendingProjectPermission.request.requestId, {
-                    kind: "deny",
-                  })
-              }
-              onAllowOnce={() =>
-                useProjectPermissionStore
-                  .getState()
-                  .submitDecision(pendingProjectPermission.request.requestId, {
-                    kind: "allow_once",
-                  })
-              }
-              onAllowSession={(scope) =>
-                useProjectPermissionStore
-                  .getState()
-                  .submitDecision(pendingProjectPermission.request.requestId, {
-                    kind: "allow_session",
-                    scope,
-                  })
-              }
-            />
-          </Suspense>
-        )}
-
-        {rollbackConfirmId && (
-          <RollbackConfirmDialog
-            onCancel={() => setRollbackConfirmId(null)}
-            onConfirm={() => handleRollback(rollbackConfirmId)}
-          />
-        )}
-
-        {showResetProjectConfirm && (
-          <ResetProjectConfirmDialog
-            onCancel={() => setShowResetProjectConfirm(false)}
-            onConfirm={handleResetProject}
-          />
-        )}
       </div>
-    </div>
+      {diffMessageId && activeId && (
+        <Suspense fallback={null}>
+          <DiffModal
+            conversationId={activeId}
+            messageId={diffMessageId}
+            onClose={() => setDiffMessageId(null)}
+          />
+        </Suspense>
+      )}
+
+      {branchMessageId && activeId && (
+        <BranchHistoryDialog
+          conversationId={activeId}
+          messageId={branchMessageId}
+          error={branchError}
+          onClose={() => setBranchMessageId(null)}
+          onSwitch={(branchId) => {
+            try {
+              if (isGenerating) onStop();
+              flushSnapshotUpdate();
+              useConversationStore.getState().switchBranch(activeId, branchId);
+              setBranchMessageId(null);
+              setBranchError(null);
+              setRollbackInfo(null);
+              onReloadPreview();
+            } catch (error) {
+              setBranchError(
+                error instanceof Error ? error.message : t.branches.error,
+              );
+            }
+          }}
+        />
+      )}
+
+      {showSnapshotHistory && activeId && (
+        <Suspense fallback={null}>
+          <SnapshotHistoryDialog
+            conversationId={activeId}
+            messages={messages}
+            onClose={() => setShowSnapshotHistory(false)}
+            onShowDiff={handleShowDiffFromHistory}
+            onRollback={handleRollbackFromHistory}
+          />
+        </Suspense>
+      )}
+
+      {showPermissionActivity && activeId && (
+        <Suspense fallback={null}>
+          <PermissionActivityDialog
+            open
+            conversationId={activeId}
+            onClose={() => setShowPermissionActivity(false)}
+          />
+        </Suspense>
+      )}
+
+      {pendingProjectPermission && (
+        <Suspense fallback={null}>
+          <PermissionRequestDialog
+            open
+            operation={pendingProjectPermission.request.operation}
+            paths={
+              pendingProjectPermission.request.affectedPaths.length > 0
+                ? pendingProjectPermission.request.affectedPaths
+                : [t.permissionRequest.projectRoot]
+            }
+            count={pendingProjectPermission.request.affectedCount}
+            eligibleForSession={
+              pendingProjectPermission.request.sessionEligible
+            }
+            commonParent={pendingProjectPermission.commonParent}
+            submitting={pendingProjectPermission.submitting}
+            error={pendingProjectPermission.error}
+            labels={t.permissionRequest}
+            onDeny={() =>
+              useProjectPermissionStore
+                .getState()
+                .submitDecision(pendingProjectPermission.request.requestId, {
+                  kind: "deny",
+                })
+            }
+            onAllowOnce={() =>
+              useProjectPermissionStore
+                .getState()
+                .submitDecision(pendingProjectPermission.request.requestId, {
+                  kind: "allow_once",
+                })
+            }
+            onAllowSession={(scope) =>
+              useProjectPermissionStore
+                .getState()
+                .submitDecision(pendingProjectPermission.request.requestId, {
+                  kind: "allow_session",
+                  scope,
+                })
+            }
+          />
+        </Suspense>
+      )}
+
+      {rollbackConfirmId && (
+        <RollbackConfirmDialog
+          onCancel={() => setRollbackConfirmId(null)}
+          onConfirm={() => handleRollback(rollbackConfirmId)}
+        />
+      )}
+
+      {showResetProjectConfirm && (
+        <ResetProjectConfirmDialog
+          onCancel={() => setShowResetProjectConfirm(false)}
+          onConfirm={handleResetProject}
+        />
+      )}
+    </main>
   );
 }

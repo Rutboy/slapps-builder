@@ -49,7 +49,6 @@ vi.mock("./chat/PermissionActivityDialog", () => ({
     </div>
   ),
 }));
-vi.mock("./chat/EmptyState", () => ({ EmptyState: () => null }));
 vi.mock("./chat/ChatInput", () => ({
   ChatInput: (props: { onSlashCommand: (command: string) => void }) => (
     <button type="button" onClick={() => props.onSlashCommand("clear")}>
@@ -72,17 +71,18 @@ function conversation(id: string): Conversation {
 
 const baseProps = {
   messages: [],
+  layout: "mobile" as const,
+  onOpenLibrary: vi.fn(),
+  onOpenPrompt: vi.fn(),
   isGenerating: false,
   hasConfiguredModelRuntime: true,
   onGenerate: vi.fn(async () => undefined),
   onStop: vi.fn(),
   onOpenSettings: vi.fn(),
   onSetFiles: vi.fn(),
-  onImportProject: vi.fn(() => ({ ok: true as const })),
+  onOpenProjectImport: vi.fn(),
   files: {},
   onReloadPreview: vi.fn(),
-  isProjectInitialized: false,
-  showInlinePreview: false,
   onCompressContext: vi.fn(async () => undefined),
   onRetry: vi.fn(async () => undefined),
   onContinue: vi.fn(async () => undefined),
@@ -193,7 +193,7 @@ describe("ChatInterface permission activity", () => {
 
     await screen.findByRole("dialog");
     expect(
-      screen.getByText("Clear context").closest(".contents"),
+      screen.getByText("Clear context").closest("[inert]"),
     ).toHaveAttribute("inert");
     useProjectPermissionStore.getState().cancelPending("test cleanup");
     await expect(decision).rejects.toMatchObject({ name: "AbortError" });

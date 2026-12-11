@@ -13,8 +13,6 @@ const baseProps = {
   onUploadProject: vi.fn(),
   isGenerating: false,
   hasContent: false,
-  isHoveringStop: false,
-  onHoveringStopChange: vi.fn(),
   onStop: vi.fn(),
 };
 
@@ -60,7 +58,7 @@ describe("ChatInputToolbar project upload", () => {
     ).toHaveAttribute("data-disabled");
   });
 
-  it("switches the single runtime action between Stop and Send", async () => {
+  it("keeps Stop available while the user drafts a follow-up", async () => {
     const onStop = vi.fn();
     const user = userEvent.setup();
     const { rerender } = render(
@@ -86,9 +84,7 @@ describe("ChatInputToolbar project upload", () => {
       </TooltipProvider>,
     );
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
-    expect(
-      screen.queryByRole("button", { name: "Stop" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
 
     rerender(
       <TooltipProvider>
@@ -119,10 +115,10 @@ describe("ChatInputToolbar project upload", () => {
     );
 
     const stop = screen.getByRole("button", { name: "Stop" });
-    expect(stop).toHaveClass("size-7");
+    expect(stop).toHaveClass("size-8");
     const square = stop.querySelector(".lucide-square");
-    expect(square).toHaveAttribute("width", "10");
-    expect(square).toHaveAttribute("height", "10");
+    expect(square).toHaveAttribute("width", "12");
+    expect(square).toHaveAttribute("height", "12");
     expect(
       stop.closest<HTMLElement>('[data-slot="tooltip-trigger"]'),
     ).not.toBeNull();

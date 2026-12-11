@@ -25,6 +25,18 @@ export interface ModelCache {
   apiKey: string;
 }
 
+export function getCachedModelList(
+  ai: AISettings,
+  cache: ModelCache | null,
+): string[] {
+  return cache &&
+    cache.apiType === ai.apiType &&
+    cache.apiBaseUrl === ai.apiBaseUrl &&
+    cache.apiKey === ai.apiKey
+    ? cache.models
+    : [];
+}
+
 export interface AISlice {
   ai: AISettings;
   modelCache: ModelCache | null;
@@ -40,7 +52,13 @@ export const createAISlice: StateCreator<AISlice, [], [], AISlice> = (
 ) => ({
   ai: aiDefaults,
   modelCache: null,
-  setAI: (ai) => set({ ai, modelCache: null }),
+  setAI: (ai) =>
+    set((state) => ({
+      ai,
+      modelCache: getCachedModelList(ai, state.modelCache).length
+        ? state.modelCache
+        : null,
+    })),
   setModelCache: (modelCache) => set({ modelCache }),
   clearModelCache: () => set({ modelCache: null }),
   isAIConfigured: () => {

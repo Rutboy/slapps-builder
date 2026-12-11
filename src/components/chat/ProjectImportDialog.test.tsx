@@ -27,10 +27,10 @@ vi.mock("../../lib/utils/project-import", async (importOriginal) => {
 const stagedProject: StagedProjectImport = {
   name: "sample-project",
   files: {
-    "package.json": '{"devDependencies":{"vite":"4.2.0"}}',
-    "src/main.ts": "console.log('ready')",
+    "index.html": '<h1>Sample</h1><script src="./main.js"></script>',
+    "main.js": "console.log('ready')",
   },
-  activeFile: "src/main.ts",
+  activeFile: "index.html",
   preflight: {
     digest: "checked-digest",
   },
@@ -99,7 +99,7 @@ describe("ProjectImportDialog", () => {
       />,
     );
 
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Upload Project");
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Import project");
     await user.click(
       screen.getByRole("button", { name: /choose project folder/i }),
     );
@@ -113,7 +113,9 @@ describe("ProjectImportDialog", () => {
     expect(screen.getByText(/2 files · 72 B/)).toBeInTheDocument();
     await user.click(screen.getByText("View details"));
     expect(screen.getByText(/ignored 3/i)).toBeVisible();
-    expect(screen.getByText(/keeps your current project/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/current app and its history are kept/i),
+    ).toBeInTheDocument();
     expect(screen.getByText("Checked and ready to import")).toBeInTheDocument();
     expect(
       document.querySelector('iframe[title="Project import verification"]'),

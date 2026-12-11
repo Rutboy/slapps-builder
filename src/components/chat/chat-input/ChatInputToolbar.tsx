@@ -2,7 +2,6 @@ import {
   FileText,
   FolderUp,
   Image,
-  Loader2,
   Paperclip,
   SendHorizonal,
   Square,
@@ -20,18 +19,20 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { ReactNode } from "react";
 import { useT } from "../../../i18n";
 
 interface ChatInputToolbarProps {
   onPickImage: () => void;
   onPickFile: () => void;
-  onUploadProject: () => void;
+  onUploadProject?: () => void;
+  leadingAction?: ReactNode;
+  submitLabel?: string;
+  compactSubmitLabel?: string;
   isGenerating: boolean;
   isProcessingImages?: boolean;
   isSubmitting?: boolean;
   hasContent: boolean;
-  isHoveringStop: boolean;
-  onHoveringStopChange: (v: boolean) => void;
   onStop: () => void;
 }
 
@@ -43,16 +44,17 @@ export function ChatInputToolbar({
   isProcessingImages = false,
   isSubmitting = false,
   hasContent,
-  isHoveringStop,
-  onHoveringStopChange,
+  leadingAction,
+  submitLabel,
+  compactSubmitLabel,
   onStop,
 }: ChatInputToolbarProps) {
   const t = useT();
   const canSend = hasContent && !isProcessingImages && !isSubmitting;
 
   return (
-    <div className="flex items-center justify-between gap-1 px-1.5 py-1 border-t border-border/40">
-      <div className="flex items-center gap-0.5">
+    <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 px-2 py-1.5">
+      <div className="flex min-w-0 items-center gap-0.5">
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -82,49 +84,61 @@ export function ChatInputToolbar({
               <FileText size={14} />
               {t.chat.uploadFile}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={isGenerating || isProcessingImages}
-              onSelect={onUploadProject}
-            >
-              <FolderUp size={14} />
-              {t.chat.uploadProject}
-            </DropdownMenuItem>
+            {onUploadProject && (
+              <DropdownMenuItem
+                disabled={isGenerating || isProcessingImages}
+                onSelect={onUploadProject}
+              >
+                <FolderUp size={14} />
+                {t.chat.uploadProject}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
+        {leadingAction}
       </div>
-      <div className="flex items-center gap-1">
-        {isGenerating && !canSend ? (
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {isGenerating && (
           <TooltipIconButton
             label={t.chat.stopGeneration}
             type="button"
             size="icon"
             onClick={onStop}
-            variant={isHoveringStop ? "destructive" : "secondary"}
-            className="relative size-7 rounded-full transition-[opacity,transform,color,background-color,border-color] duration-200"
-            onMouseEnter={() => onHoveringStopChange(true)}
-            onMouseLeave={() => onHoveringStopChange(false)}
+            variant="secondary"
+            className="size-8"
           >
-            <span
-              className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform,color,background-color,border-color] duration-200 ${isHoveringStop ? "opacity-0 scale-50" : "opacity-100 scale-100"}`}
-            >
-              <Loader2 size={16} className="animate-spin" />
-            </span>
-            <span
-              className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform,color,background-color,border-color] duration-200 ${isHoveringStop ? "opacity-100 scale-100" : "opacity-0 scale-50"}`}
-            >
-              <Square size={10} className="size-[10px]" fill="currentColor" />
-            </span>
+            <Square size={12} className="size-3" fill="currentColor" />
           </TooltipIconButton>
-        ) : (
-          <TooltipIconButton
-            label={t.chat.send}
+        )}
+        {submitLabel ? (
+          <Button
+            size="sm"
             type="submit"
-            size="icon"
+            aria-label={submitLabel}
             disabled={!canSend}
-            className="size-7"
           >
-            <SendHorizonal size={16} />
-          </TooltipIconButton>
+            {compactSubmitLabel ? (
+              <>
+                <span className="sm:hidden">{compactSubmitLabel}</span>
+                <span className="hidden sm:inline">{submitLabel}</span>
+              </>
+            ) : (
+              submitLabel
+            )}
+            <SendHorizonal aria-hidden="true" />
+          </Button>
+        ) : (
+          (!isGenerating || canSend) && (
+            <TooltipIconButton
+              label={t.chat.send}
+              type="submit"
+              size="icon"
+              disabled={!canSend}
+              className="size-8"
+            >
+              <SendHorizonal size={16} />
+            </TooltipIconButton>
+          )
         )}
       </div>
     </div>

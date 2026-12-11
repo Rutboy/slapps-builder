@@ -1,17 +1,24 @@
-import { History, PanelLeftOpen, Settings, ShieldCheck } from "lucide-react";
+import { ArrowLeft, History, Play, Settings, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useConversationStore, DEFAULT_TITLE } from "../../store/conversation";
+import {
+  useConversationStore,
+  DEFAULT_TITLE,
+  flushConversationPersistence,
+} from "../../store/conversation";
 import { useT } from "../../i18n";
 
 interface ChatHeaderProps {
   isGenerating: boolean;
   onOpenSettings: () => void;
-  onToggleSessionList: () => void;
+  onOpenLibrary: () => void;
+  onLaunch?: () => void;
+  sourceAction?: ReactNode;
   onOpenPermissionActivity: () => void;
   onOpenSnapshotHistory: () => void;
   permissionActivityCount: number;
@@ -19,40 +26,84 @@ interface ChatHeaderProps {
 }
 
 export function ChatHeader({
+  isGenerating,
   onOpenSettings,
-  onToggleSessionList,
+  onOpenLibrary,
+  onLaunch,
+  sourceAction,
   onOpenPermissionActivity,
   onOpenSnapshotHistory,
   permissionActivityCount,
   snapshotCount,
 }: ChatHeaderProps) {
   const t = useT();
-  const rawTitle = useConversationStore((s) =>
-    s.activeId ? (s.conversations[s.activeId]?.title ?? null) : null,
+  const project = useConversationStore((s) =>
+    s.activeId ? s.conversations[s.activeId] : undefined,
   );
+  const rawTitle = project?.title;
   const title =
     !rawTitle || rawTitle === DEFAULT_TITLE ? t.chat.newApp : rawTitle;
+  const [save, setSave] = useState<{
+    project: typeof project;
+    state: "saved" | "saveError";
+  }>();
+  const saveState = save?.project === project && save ? save.state : "saving";
+
+  useEffect(() => {
+    let active = true;
+    void flushConversationPersistence().then(
+      () => {
+        if (active) setSave({ project, state: "saved" });
+      },
+      () => {
+        if (active) setSave({ project, state: "saveError" });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [project]);
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-3">
+    <header className="relative flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-2 sm:gap-x-4 sm:px-5">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon"
-            onClick={onToggleSessionList}
-            aria-label={t.header.sessions}
-            className="h-8 w-8 shrink-0"
+            size="sm"
+            onClick={onOpenLibrary}
+            aria-label={t.product.back}
+            disabled={isGenerating}
+            className="shrink-0"
           >
-            <PanelLeftOpen size={18} aria-hidden="true" />
+            <ArrowLeft size={18} aria-hidden="true" />
+            <span className="hidden sm:inline">{t.sessions.title}</span>
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{t.header.sessions}</TooltipContent>
+        <TooltipContent>{t.product.back}</TooltipContent>
       </Tooltip>
-      <h1 className="flex-1 truncate px-2 text-center text-sm font-medium">
-        {title}
-      </h1>
-      <div className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">
+        <h1
+          data-surface-title
+          tabIndex={-1}
+          title={title}
+          className="truncate text-sm font-semibold sm:text-base"
+        >
+          {title}
+        </h1>
+        <p
+          role="status"
+          className={
+            saveState === "saveError"
+              ? "text-xs text-destructive"
+              : "truncate text-xs text-muted-foreground"
+          }
+          title={t.product[saveState]}
+        >
+          {t.product[saveState]}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex">
@@ -70,6 +121,7 @@ export function ChatHeader({
           </TooltipTrigger>
           <TooltipContent>{t.permissionActivity.open}</TooltipContent>
         </Tooltip>
+        {sourceAction}
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex">
@@ -87,6 +139,16 @@ export function ChatHeader({
           </TooltipTrigger>
           <TooltipContent>{t.snapshots.open}</TooltipContent>
         </Tooltip>
+        <Button
+          size="sm"
+          onClick={onLaunch}
+          disabled={!onLaunch || isGenerating}
+          aria-label={t.product.run}
+          title={isGenerating ? t.product.stopFirst : t.product.run}
+        >
+          <Play aria-hidden="true" />
+          <span className="hidden sm:inline">{t.product.run}</span>
+        </Button>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

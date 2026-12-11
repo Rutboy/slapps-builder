@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 import type { useConversationStore } from "../src/store/conversation";
 import type { useSettingsStore } from "../src/store/settings";
 
@@ -38,6 +38,19 @@ async function openBuilder(page: Page) {
       system: { ...state.system, language: "en" },
     }));
   });
+  const app = page.getByRole("button", {
+    name: "Start with code",
+    exact: true,
+  });
+  const hasProject = await page.locator("[data-project-id]").count();
+  if (hasProject) await openActiveProject(page);
+  else await app.click();
+  const panel = page.getByRole("button", {
+    name: "App workspace",
+    exact: true,
+  });
+  if (await panel.isVisible()) await panel.click();
+  await mode(page, "Preview").click();
 }
 
 async function editFile(page: Page, file: string, text: string) {
@@ -49,7 +62,7 @@ async function editFile(page: Page, file: string, text: string) {
   await expect(editor).toContainText(text.trim().split("\n").at(-1)!);
 }
 
-async function openImport(page: Page, name: string, zip: JSZip) {
+async function stageImport(page: Page, name: string, zip: JSZip) {
   await page
     .getByRole("button", { name: "Add attachment", exact: true })
     .click();
@@ -61,6 +74,10 @@ async function openImport(page: Page, name: string, zip: JSZip) {
     mimeType: "application/zip",
     buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
+}
+
+async function openImport(page: Page, name: string, zip: JSZip) {
+  await stageImport(page, name, zip);
   const button = page.getByRole("button", {
     name: "Import project",
     exact: true,
@@ -219,6 +236,7 @@ for (const [fixture, title] of [
     await verify();
     await page.reload();
     await waitForAppReady(page);
+    await openActiveProject(page);
     await verify();
     await mode(page, "Code").click();
     await page
@@ -305,7 +323,10 @@ test("refuses a ZIP that requires a framework or build", async ({ page }) => {
   const zip = new JSZip();
   zip.file("index.html", "<h1>Package project</h1>");
   zip.file("package.json", JSON.stringify({ dependencies: { react: "19" } }));
-  await openImport(page, "framework", zip);
+  await stageImport(page, "framework", zip);
+  await expect(
+    page.getByRole("button", { name: "Import project", exact: true }),
+  ).toBeDisabled();
   await page.getByText("View error details", { exact: true }).click();
   await expect(
     page.getByText("Unsupported file in the static profile: package.json"),
@@ -546,6 +567,7 @@ test("reopens a project written in the stage 1 IndexedDB format", async ({
   });
   await page.reload();
   await waitForAppReady(page);
+  await openActiveProject(page);
   await expect(
     preview(page).getByRole("heading", { name: "Restored Stage 1" }),
   ).toBeVisible();
@@ -582,6 +604,7 @@ test("offers a source ZIP for a saved framework project without starting its pre
   });
   await page.reload();
   await waitForAppReady(page);
+  await openActiveProject(page);
   await expect(
     page.getByText(/requires an unsupported runtime or build/),
   ).toBeVisible();

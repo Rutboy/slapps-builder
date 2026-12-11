@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { MessagesSquare, PanelsTopLeft } from "lucide-react";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import type { AppLayoutMode } from "@/hooks/useAppLayout";
+import { useT } from "../i18n";
+import { Button } from "./ui/button";
 
 interface AppLayoutProps {
   layout: AppLayoutMode;
@@ -13,13 +16,55 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
+  const { product: labels } = useT();
+  const [panel, setPanel] = useState<"chat" | "workspace">("chat");
   if (layout === "mobile") {
     return (
       <div
-        className="h-full w-full overflow-hidden bg-background"
+        className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background"
         data-testid="mobile-layout"
       >
-        {chat}
+        <nav
+          className="grid shrink-0 grid-cols-2 gap-1 border-b bg-card px-3 py-1.5"
+          aria-label={labels.workspace}
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={panel === "chat" ? "secondary" : "ghost"}
+            aria-pressed={panel === "chat"}
+            aria-controls="mobile-chat"
+            onClick={() => setPanel("chat")}
+          >
+            <MessagesSquare aria-hidden="true" />
+            {labels.chat}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={panel === "workspace" ? "secondary" : "ghost"}
+            aria-pressed={panel === "workspace"}
+            aria-controls="mobile-workspace"
+            onClick={() => setPanel("workspace")}
+          >
+            <PanelsTopLeft aria-hidden="true" />
+            {labels.workspace}
+          </Button>
+        </nav>
+        <section
+          id="mobile-chat"
+          hidden={panel !== "chat"}
+          className="min-h-0 flex-1"
+        >
+          {chat}
+        </section>
+        <section
+          id="mobile-workspace"
+          hidden={panel !== "workspace"}
+          className="min-h-0 flex-1"
+        >
+          {panel === "workspace" && workspace}
+        </section>
       </div>
     );
   }
@@ -59,7 +104,7 @@ export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
         id="chat-interface"
         className="h-full min-h-0 w-full shrink-0 overflow-hidden md:w-100 md:flex-1"
         defaultSize="30%"
-        minSize={360}
+        minSize={320}
         maxSize="50%"
       >
         {chat}

@@ -27,9 +27,9 @@ describe("SystemTab", () => {
     render(<SystemTab form={systemDefaults} setForm={vi.fn()} />);
 
     expect(screen.getByText("Language")).toBeInTheDocument();
-    expect(screen.getByText("Appearance")).toBeInTheDocument();
-    expect(screen.getByText("Reset System")).toBeInTheDocument();
-    expect(screen.getByText("Version")).toBeInTheDocument();
+    expect(screen.getByText("Theme")).toBeInTheDocument();
+    expect(screen.queryByText("Reset Builder data")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Русский" })).toBeVisible();
     expect(
       screen.queryByText("Developer Skill scripts"),
     ).not.toBeInTheDocument();

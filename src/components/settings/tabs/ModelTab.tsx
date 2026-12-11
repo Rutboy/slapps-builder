@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Key, Globe, Cpu, RefreshCw } from "lucide-react";
 import { useSettingsStore } from "../../../store/settings";
+import { getCachedModelList } from "../../../store/settings/ai";
+import { redactSensitiveText } from "../../../lib/utils/message-security";
 import type { AISettings } from "../../../store/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,16 +52,9 @@ export function ModelTab({
   const modelCache = useSettingsStore((s) => s.modelCache);
   const setModelCache = useSettingsStore((s) => s.setModelCache);
   const clearModelCache = useSettingsStore((s) => s.clearModelCache);
-  const cacheHit =
-    modelCache &&
-    modelCache.apiType === formData.apiType &&
-    modelCache.apiBaseUrl === formData.apiBaseUrl &&
-    modelCache.apiKey === formData.apiKey;
-
-  const [models, setModels] = useState<string[]>(
-    cacheHit ? modelCache.models : [],
-  );
-  const [fetchFailed, setFetchFailed] = useState(!cacheHit);
+  const cachedModels = getCachedModelList(formData, modelCache);
+  const [models, setModels] = useState(cachedModels);
+  const [fetchFailed, setFetchFailed] = useState(cachedModels.length === 0);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -98,7 +93,12 @@ export function ModelTab({
       setModels([]);
       setFetchFailed(true);
       setFetchError(
-        (error instanceof Error ? error.message : String(error)).slice(0, 300),
+        redactSensitiveText(
+          (error instanceof Error ? error.message : String(error)).replaceAll(
+            formData.apiKey,
+            "[redacted]",
+          ),
+        ).slice(0, 300),
       );
       clearModelCache();
     } finally {
@@ -121,14 +121,12 @@ export function ModelTab({
       setFetchError(null);
       return;
     }
-    const cached = useSettingsStore.getState().modelCache;
-    if (
-      cached &&
-      cached.apiType === formData.apiType &&
-      cached.apiBaseUrl === formData.apiBaseUrl &&
-      cached.apiKey === formData.apiKey
-    ) {
-      setModels(cached.models);
+    const cached = getCachedModelList(
+      formData,
+      useSettingsStore.getState().modelCache,
+    );
+    if (cached.length > 0) {
+      setModels(cached);
       setFetchFailed(false);
       setFetchError(null);
       return;
@@ -193,7 +191,7 @@ export function ModelTab({
       <div className="space-y-2">
         <Label htmlFor="apiKey">
           <Key size={16} className="inline mr-1" />
-          API Key
+          {t.settings.apiKey.label}
         </Label>
         <Input
           id="apiKey"
@@ -221,7 +219,7 @@ export function ModelTab({
       <div className="space-y-2">
         <Label htmlFor="apiBaseUrl">
           <Globe size={16} className="inline mr-1" />
-          API Base URL
+          {t.settings.apiBaseUrl.label}
         </Label>
         <Input
           id="apiBaseUrl"

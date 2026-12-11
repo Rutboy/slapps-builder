@@ -234,12 +234,7 @@ async function install(files, name = "") {
     },
     { files, name },
   );
-  await expect(page.getByLabel("Storage profile")).toBeVisible({
-    timeout: 8000,
-  });
-  await expect(page.getByText("Preview storage", { exact: true })).toBeVisible({
-    timeout: 8000,
-  });
+  await waitReady();
 }
 
 async function newHabit() {
@@ -256,9 +251,26 @@ async function newHabit() {
 }
 
 async function waitReady() {
-  await expect(page.getByText("Preview storage", { exact: true })).toBeVisible({
+  const library = page.getByRole("heading", { name: "My apps", exact: true });
+  if (await library.isVisible()) {
+    const id = await page.evaluate(async () => {
+      const { useConversationStore } =
+        await import("/src/store/conversation.ts");
+      return useConversationStore.getState().activeId;
+    });
+    await page
+      .locator(`[data-project-id="${id}"]`)
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+  }
+  await expect(page.getByText("App data", { exact: true })).toBeVisible({
     timeout: 8000,
   });
+  await expect
+    .poll(async () => (await storage("info").catch(() => undefined))?.state, {
+      timeout: 8000,
+    })
+    .toBe("ready");
 }
 
 async function verifyPersistence() {
@@ -266,11 +278,16 @@ async function verifyPersistence() {
   if (!before.length) throw new Error("Expected persisted records.");
   const values = await Promise.all(before.map((key) => storage("get", key)));
   await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "My apps", exact: true }),
+  ).toBeVisible();
   await waitReady();
   expect(await storage("keys")).toEqual(before);
   expect(await Promise.all(before.map((key) => storage("get", key)))).toEqual(
     values,
   );
+  await page.getByText("App data", { exact: true }).click();
+  await page.getByText("Diagnostics · experimental", { exact: true }).click();
   await page.getByLabel("Storage profile").selectOption("B");
   await waitReady();
   expect(
@@ -310,7 +327,10 @@ try {
     channel: "msedge",
     args: ["--disable-background-networking"],
   });
-  page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  page = await browser.newPage({
+    viewport: { width: 1200, height: 900 },
+    locale: "en-US",
+  });
   page.setDefaultTimeout(4500);
   let externalRequests = 0;
   await page.route("**/*", (route) => {
@@ -326,11 +346,7 @@ try {
         const { useConversationStore } =
           await import("/src/store/conversation.ts");
         const state = useConversationStore.getState();
-        return Boolean(
-          state._hasHydrated &&
-          state.activeId &&
-          state.conversations[state.activeId],
-        );
+        return state._hasHydrated;
       }),
     )
     .toBe(true);

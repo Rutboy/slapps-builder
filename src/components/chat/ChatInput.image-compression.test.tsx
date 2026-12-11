@@ -35,8 +35,8 @@ function renderInput(onAttachmentsChange = vi.fn()) {
         messages={[]}
         attachments={[]}
         onAttachmentsChange={onAttachmentsChange}
-        onImportProject={vi.fn(() => ({ ok: true as const }))}
-        hasExistingProject
+        onOpenProjectImport={vi.fn()}
+
         onSlashCommand={vi.fn()}
       />
     </TooltipProvider>,

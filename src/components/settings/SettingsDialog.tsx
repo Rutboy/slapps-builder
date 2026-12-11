@@ -228,7 +228,8 @@ export function SettingsDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
-        className="flex h-[100dvh] max-h-[100dvh] max-w-full flex-col gap-0 rounded-none border-x-0 p-0 sm:h-auto sm:max-h-[90dvh] sm:max-w-md sm:gap-4 sm:rounded-lg sm:border sm:p-6"
+        aria-describedby={undefined}
+        className="flex h-[100dvh] max-h-[100dvh] max-w-full flex-col gap-0 rounded-none border-x-0 p-0 sm:h-auto sm:max-h-[90dvh] sm:max-w-xl sm:gap-4 sm:rounded-lg sm:border sm:p-6"
         onCloseAutoFocus={handleCloseAutoFocus}
       >
         <DialogHeader className="sticky top-0 z-10 shrink-0 border-b bg-background px-4 py-4 pr-12 sm:static sm:border-b-0 sm:px-2 sm:py-0 sm:pr-2">
@@ -240,28 +241,28 @@ export function SettingsDialog({
           onValueChange={setActiveTab}
           className="min-h-0 flex-1 overflow-hidden px-4 py-3 sm:px-2 sm:py-0"
         >
-          <TabsList className="w-full shrink-0 justify-start overflow-x-auto sm:justify-center sm:overflow-visible">
+          <TabsList className="grid w-full shrink-0 group-data-[orientation=horizontal]/tabs:h-auto grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger
               value="model"
-              className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
+              className="min-h-8 min-w-0 whitespace-normal px-1.5 text-xs sm:px-2 sm:text-sm"
             >
               {t.settings.tabs.model}
             </TabsTrigger>
             <TabsTrigger
-              value="storage"
-              className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
-            >
-              {t.settings.tabs.storage}
-            </TabsTrigger>
-            <TabsTrigger
               value="system"
-              className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
+              className="min-h-8 min-w-0 whitespace-normal px-1.5 text-xs sm:px-2 sm:text-sm"
             >
               {t.settings.tabs.system}
             </TabsTrigger>
             <TabsTrigger
+              value="storage"
+              className="min-h-8 min-w-0 whitespace-normal px-1.5 text-xs sm:px-2 sm:text-sm"
+            >
+              {t.settings.tabs.storage}
+            </TabsTrigger>
+            <TabsTrigger
               value="advanced"
-              className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
+              className="min-h-8 min-w-0 whitespace-normal px-1.5 text-xs sm:px-2 sm:text-sm"
             >
               {t.settings.tabs.advanced}
             </TabsTrigger>
@@ -296,7 +297,7 @@ export function SettingsDialog({
           </SettingsTabContent>
         </Tabs>
 
-        <DialogFooter className="sticky bottom-0 z-10 shrink-0 flex-row justify-end border-t bg-background px-4 py-3 sm:static sm:border-t-0 sm:px-0 sm:py-0">
+        <DialogFooter className="sticky bottom-0 z-10 shrink-0 flex-row flex-wrap justify-end border-t bg-background px-4 py-3 sm:static sm:border-t-0 sm:px-0 sm:py-0">
           {showValidation &&
             (Object.keys(modelErrorsForSave).length > 0 ||
               customSystemPromptError ||

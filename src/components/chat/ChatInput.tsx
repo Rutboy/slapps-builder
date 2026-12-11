@@ -1,12 +1,11 @@
 import {
-  lazy,
-  Suspense,
   useState,
   useRef,
   useCallback,
   useEffect,
   useMemo,
   type RefObject,
+  type ReactNode,
 } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -24,22 +23,14 @@ import { ChatInputToolbar } from "./chat-input/ChatInputToolbar";
 import { isAcceptedFileMime, isImageMime } from "../../lib/utils/attachments";
 import { deleteAttachment } from "../../lib/attachments/store";
 import { useAttachmentIntake } from "./chat-input/useAttachmentIntake";
-import type {
-  ProjectImportCommitResult,
-  StagedProjectImport,
-} from "../../lib/utils/project-import";
-
-const ProjectImportDialog = lazy(() =>
-  import("./ProjectImportDialog").then((module) => ({
-    default: module.ProjectImportDialog,
-  })),
-);
 const NEEDS_MESSAGES = new Set(["fork", "compact", "continue", "retry"]);
 
 const FILE_ACCEPT =
   "text/*,application/json,application/xml,application/javascript,application/xhtml+xml,application/x-yaml,application/sql,application/graphql,application/ld+json,application/x-sh,application/x-httpd-php,application/typescript,application/pdf,.txt,.md,.mdx,.json,.xml,.js,.jsx,.ts,.tsx,.yaml,.yml,.sql,.graphql,.gql,.sh,.php,.css,.scss,.html,.pdf";
 
 interface ChatInputProps {
+  variant?: "chat" | "create";
+  toolbarAction?: ReactNode;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   input: string;
   onChange: (value: string) => void;
@@ -56,15 +47,13 @@ interface ChatInputProps {
   messages: Message[];
   attachments: Attachment[];
   onAttachmentsChange: (attachments: Attachment[]) => void;
-  onImportProject: (
-    project: StagedProjectImport,
-    signal?: AbortSignal,
-  ) => Promise<ProjectImportCommitResult> | ProjectImportCommitResult;
-  hasExistingProject: boolean;
-  onSlashCommand: (cmd: string) => void;
+  onOpenProjectImport?: () => void;
+  onSlashCommand?: (cmd: string) => void;
 }
 
 export function ChatInput({
+  variant = "chat",
+  toolbarAction,
   inputRef,
   input,
   onChange,
@@ -78,15 +67,14 @@ export function ChatInput({
   messages,
   attachments,
   onAttachmentsChange,
-  onImportProject,
-  hasExistingProject,
+  onOpenProjectImport,
   onSlashCommand,
 }: ChatInputProps) {
   const t = useT();
   const imageCompressionEnabled = useSettingsStore(
     (state) => state.system.imageCompressionEnabled,
   );
-  const [isHoveringStop, setIsHoveringStop] = useState(false);
+  const creating = variant === "create";
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const {
@@ -98,7 +86,6 @@ export function ChatInput({
     onAttachmentsChange,
     disabled: isQuestionnairePending || isSubmitting,
   });
-  const [projectImportOpen, setProjectImportOpen] = useState(false);
   const localTextareaRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = inputRef ?? localTextareaRef;
   const questionnaireWasPendingRef = useRef(false);
@@ -135,7 +122,8 @@ export function ChatInput({
       return true;
     });
   }, [slashMatch?.[1], hasMessages, lastIsError]);
-  const showSlashMenu = filteredCmds.length > 0 && !isGenerating;
+  const showSlashMenu =
+    Boolean(onSlashCommand) && filteredCmds.length > 0 && !isGenerating;
 
   useEffect(() => {
     setSelectedIdx(0);
@@ -163,6 +151,7 @@ export function ChatInput({
   }, [autoResize, input, textareaRef]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (isQuestionnairePending) {
       e.preventDefault();
       return;
@@ -182,7 +171,7 @@ export function ChatInput({
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        onSlashCommand(filteredCmds[selectedIdx]);
+        onSlashCommand?.(filteredCmds[selectedIdx]);
         return;
       }
       if (e.key === "Escape") {
@@ -191,7 +180,11 @@ export function ChatInput({
         return;
       }
     }
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (
+      e.key === "Enter" &&
+      !e.shiftKey &&
+      (!creating || e.ctrlKey || e.metaKey)
+    ) {
       e.preventDefault();
       const form = e.currentTarget.closest("form");
       if (form) form.requestSubmit();
@@ -286,7 +279,12 @@ export function ChatInput({
 
   return (
     <div
-      className={`p-2 bg-background shrink-0 transition-colors ${isDragOver ? "ring-2 ring-primary/50 ring-inset rounded-lg bg-primary/5" : ""}`}
+      className={cn(
+        "shrink-0 transition-colors",
+        !creating && "bg-card p-3",
+        isDragOver &&
+          "rounded-lg bg-primary/5 ring-2 ring-primary/50 ring-inset",
+      )}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -338,7 +336,7 @@ export function ChatInput({
               ref={slashMenuRef}
               commands={filteredCmds}
               selectedIdx={selectedIdx}
-              onSelect={(cmd) => onSlashCommand(cmd)}
+              onSelect={(cmd) => onSlashCommand?.(cmd)}
               onHoverIdx={setSelectedIdx}
             />
           )}
@@ -362,12 +360,14 @@ export function ChatInput({
 
           <div
             className={cn(
-              "overflow-hidden rounded-lg border bg-background outline-none transition-[border-color,box-shadow,outline-color] focus-within:outline-solid focus-within:outline-1 focus-within:outline-offset-0 focus-within:ring-2 focus-within:ring-offset-0",
+              "overflow-hidden rounded-xl border bg-card outline-none transition-[border-color,box-shadow,outline-color] focus-within:outline-solid focus-within:outline-1 focus-within:outline-offset-0 focus-within:ring-2 focus-within:ring-offset-0",
               "border-input focus-within:border-ring/60 focus-within:outline-ring/50 focus-within:ring-ring/15",
             )}
           >
             <Textarea
               ref={textareaRef}
+              data-prompt-input
+              aria-label={creating ? t.product.promptLabel : t.chat.placeholder}
               value={input}
               onChange={(e) => {
                 onChange(e.target.value);
@@ -377,11 +377,16 @@ export function ChatInput({
               placeholder={
                 isGenerating
                   ? t.chat.instructions.placeholder
-                  : t.chat.placeholder
+                  : creating
+                    ? t.product.promptPlaceholder
+                    : t.chat.placeholder
               }
-              rows={2}
+              rows={creating ? 3 : 2}
               disabled={isQuestionnairePending || isSubmitting}
-              className="border-0 shadow-none focus-visible:ring-0 focus-visible:border-0 resize-none overflow-y-auto bg-transparent px-3 py-2 text-sm md:text-sm min-h-0 field-sizing-fixed"
+              className={cn(
+                "min-h-0 field-sizing-fixed resize-none overflow-y-auto border-0 bg-transparent text-base shadow-none focus-visible:border-0 focus-visible:ring-0",
+                creating ? "min-h-24 px-4 py-4" : "px-3 py-2 sm:text-sm",
+              )}
               style={{ maxHeight: 200 }}
             />
             <ChatInputToolbar
@@ -391,31 +396,19 @@ export function ChatInput({
               onPickFile={() => {
                 if (!isProcessingImages) fileInputRef.current?.click();
               }}
-              onUploadProject={() => {
-                if (!isProcessingImages) setProjectImportOpen(true);
-              }}
+              onUploadProject={onOpenProjectImport}
               isGenerating={isGenerating}
               isProcessingImages={isProcessingImages}
               isSubmitting={isSubmitting}
               hasContent={projectSupportsGeneration && Boolean(hasContent)}
-              isHoveringStop={isHoveringStop}
-              onHoveringStopChange={setIsHoveringStop}
+              leadingAction={toolbarAction}
+              submitLabel={creating ? t.product.create : undefined}
+              compactSubmitLabel={creating ? t.product.createShort : undefined}
               onStop={onStop}
             />
           </div>
         </div>
       </form>
-      {projectImportOpen && (
-        <Suspense fallback={null}>
-          <ProjectImportDialog
-            open
-            hasExistingProject={hasExistingProject}
-            isGenerating={isGenerating}
-            onClose={() => setProjectImportOpen(false)}
-            onImport={onImportProject}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

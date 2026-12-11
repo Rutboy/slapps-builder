@@ -20,9 +20,11 @@ vi.mock("./chat/ChatHeader", () => ({
 vi.mock("./chat/ChatInput", () => ({
   ChatInput: () => <button type="button">Send message</button>,
 }));
-vi.mock("./chat/EmptyState", () => ({ EmptyState: () => null }));
 
 const baseProps = {
+  layout: "mobile" as const,
+  onOpenLibrary: vi.fn(),
+  onOpenPrompt: vi.fn(),
   messages: [],
   isGenerating: true,
   hasConfiguredModelRuntime: true,
@@ -30,11 +32,9 @@ const baseProps = {
   onStop: vi.fn(),
   onOpenSettings: vi.fn(),
   onSetFiles: vi.fn(),
-  onImportProject: vi.fn(() => ({ ok: true as const })),
+  onOpenProjectImport: vi.fn(),
   files: {},
   onReloadPreview: vi.fn(),
-  isProjectInitialized: false,
-  showInlinePreview: false,
   onCompressContext: vi.fn(async () => undefined),
   onRetry: vi.fn(async () => undefined),
   onContinue: vi.fn(async () => undefined),
@@ -63,14 +63,14 @@ describe("ChatInterface generation loading", () => {
 
   it("hides loading while any interactive tool is waiting for the user", () => {
     const { container } = render(<ChatInterface {...baseProps} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Thinking…");
+    expect(screen.getByRole("status")).toHaveTextContent("Working…");
     expect(container.firstElementChild).toHaveClass(
       "min-h-0",
       "overflow-hidden",
     );
-    expect(
-      screen.getByRole("status").closest("[data-radix-scroll-area-viewport]"),
-    ).toHaveClass("app-scroll-area-viewport");
+    expect(screen.getByRole("region", { name: "AI chat" })).toContainElement(
+      screen.getByRole("status"),
+    );
   });
 
   it("shows a model configuration warning when settings are missing", async () => {
@@ -85,9 +85,7 @@ describe("ChatInterface generation loading", () => {
       />,
     );
 
-    expect(
-      screen.getByText("AI Model Configuration Required"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Connect an AI model")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open Settings" }));
     expect(onOpenSettings).toHaveBeenCalledOnce();
 
@@ -100,9 +98,7 @@ describe("ChatInterface generation loading", () => {
       />,
     );
 
-    expect(
-      screen.queryByText("AI Model Configuration Required"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Connect an AI model")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send message" })).toBeVisible();
   });
 });

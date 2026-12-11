@@ -14,12 +14,24 @@ export async function waitForAppReady(page: Page): Promise<void> {
         const state = useConversationStore.getState();
         return Boolean(
           state._hasHydrated &&
-          state.activeId &&
-          state.conversations[state.activeId] &&
           useSnapshotStore.getState()._hasHydrated &&
           useProjectArchiveStore.getState()._hasHydrated,
         );
       }),
     )
     .toBe(true);
+}
+
+/** Keep seeded project tests on the same editor entry point as library users. */
+export async function openActiveProject(page: Page): Promise<void> {
+  const id = await page.evaluate(async () => {
+    const module = "/src/store/conversation.ts";
+    const { useConversationStore } = await import(module);
+    return useConversationStore.getState().activeId as string | null;
+  });
+  expect(id).toBeTruthy();
+  await page
+    .locator(`[data-project-id="${id}"]`)
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
 }

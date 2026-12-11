@@ -18,6 +18,8 @@ interface CodeViewerProps {
   onMoveFile: (path: string, folder: string) => void;
   onDeleteFile: (path: string) => void;
   defaultPreviewView?: PreviewView;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
   previewRevision: number;
   onReloadPreview: () => void;
   isGenerating?: boolean;
@@ -55,6 +57,8 @@ export function StaticCodeViewer({
   onMoveFile,
   onDeleteFile,
   defaultPreviewView,
+  viewMode,
+  onViewModeChange,
   previewRevision,
   onReloadPreview,
   isGenerating,
@@ -64,8 +68,7 @@ export function StaticCodeViewer({
   );
   const t = useT();
   const unsupported = staticProjectError(files);
-  const [selectedView, setView] = useState<ViewMode>("preview");
-  const view = unsupported ? "code" : selectedView;
+  const view = unsupported ? "code" : viewMode;
   const [size, setSize] = useState<DeviceSize>(defaultPreviewView ?? "desktop");
   const [fileError, setFileError] = useState<string>();
   const content = files[currentFile];
@@ -94,21 +97,20 @@ export function StaticCodeViewer({
   }
 
   return (
-    <div className="editor flex h-full w-full flex-col bg-background">
+    <div className="editor flex h-full w-full min-w-0 flex-col bg-background">
       <ViewToolbar
         viewMode={view}
-        onViewModeChange={setView}
+        onViewModeChange={onViewModeChange}
         previewEnabled={!unsupported}
         deviceSize={size}
         onDeviceSizeChange={setSize}
-        files={files}
-        assets={assets}
         onReloadPreview={onReloadPreview}
-        isGenerating={isGenerating}
       />
       {unsupported && (
         <p role="status" className="p-2 text-sm text-muted-foreground">
-          {t.toolbar.unsupportedProject}
+          {Object.keys(files).length
+            ? t.toolbar.unsupportedProject
+            : t.storage.noPreview}
         </p>
       )}
       {view === "code" && fileError && (
@@ -116,29 +118,26 @@ export function StaticCodeViewer({
           {fileError}
         </p>
       )}
-      <div
-        className={
-          view === "preview" ? "min-h-0 flex-1 overflow-auto" : "hidden"
-        }
-      >
-        <div
-          className="mx-auto flex h-full flex-col"
-          style={{ maxWidth: viewportWidths[size] }}
-        >
-          {!unsupported && (
+      {view === "preview" && (
+        <div className="min-h-0 flex-1 overflow-hidden bg-muted/50">
+          <div
+            className="mx-auto flex h-full min-w-0 flex-col border-x border-border/60"
+            style={{ maxWidth: viewportWidths[size] }}
+          >
             <StaticPreview
               key={conversationId}
               app={conversationId}
               files={files}
               assets={assets}
               revision={previewRevision}
+              onReload={onReloadPreview}
             />
-          )}
+          </div>
         </div>
-      </div>
+      )}
       {view === "code" && (
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="flex w-56 shrink-0 flex-col overflow-hidden border-r">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
+          <div className="flex max-h-36 w-full shrink-0 flex-col overflow-hidden border-b sm:max-h-none sm:w-[min(34%,14rem)] sm:border-r sm:border-b-0">
             <ProjectAssetList
               assets={assets}
               onRemove={
@@ -167,7 +166,7 @@ export function StaticCodeViewer({
                 if (isGenerating || unsupported || path in files) return;
                 if (!isStaticSource(path)) {
                   setFileError(
-                    `Unsupported file in the static profile: ${path}`,
+                    t.product.unsupportedFile.replace("{path}", path),
                   );
                   return;
                 }
@@ -192,9 +191,7 @@ export function StaticCodeViewer({
               onDeleteFile={(path) => {
                 if (isGenerating || unsupported) return;
                 setFileError(
-                  path === "index.html"
-                    ? "The static profile requires a root index.html."
-                    : undefined,
+                  path === "index.html" ? t.product.entryRequired : undefined,
                 );
                 if (path !== "index.html") onDeleteFile(path);
               }}

@@ -1,4 +1,4 @@
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const baseFiles = {
@@ -34,6 +34,7 @@ async function seedProject(page: Page) {
       });
     }
   }, baseFiles);
+  await openActiveProject(page);
 }
 
 async function expectSingleScrollableBody(
@@ -104,7 +105,7 @@ test("keeps history and import dialogs usable in a short desktop viewport", asyn
   await page.getByRole("menuitem", { name: "Upload project" }).click();
   dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Upload Project" }),
+    dialog.getByRole("heading", { name: "Import project" }),
   ).toBeVisible();
   await expectSingleScrollableBody(dialog, { footer: true });
   await closeDialog(dialog);

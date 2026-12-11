@@ -1,3 +1,4 @@
+import { version } from "../../../../package.json";
 import { useEffect, useState } from "react";
 import { Braces, ImageDown } from "lucide-react";
 import type { SystemSettings } from "../../../store/settings";
@@ -176,6 +177,9 @@ export function AdvancedTab({
           )}
         </div>
       </div>
+      <p className="border-t pt-3 text-xs text-muted-foreground">
+        {t.settings.version.label} · slapps builder {version}
+      </p>
     </>
   );
 }

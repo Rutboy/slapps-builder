@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import { readFile } from "node:fs/promises";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 
 async function openImport(
   page: import("@playwright/test").Page,
@@ -28,6 +28,7 @@ test("imports a locally checked ZIP into a new conversation and downloads its or
     }));
     const storePath = "/src/store/conversation.ts";
     const { useConversationStore: store } = await import(storePath);
+    store.getState().createConversation();
     store.getState().replaceProject({
       files: { "index.html": "<h1>Original project</h1>" },
     });
@@ -52,6 +53,7 @@ test("imports a locally checked ZIP into a new conversation and downloads its or
     '<!doctype html><html><body><h1>Imported site</h1><img src="./public/pixel.gif" alt="Pixel"></body></html>',
   );
   zip.file("demo/public/pixel.gif", gif);
+  await openActiveProject(page);
   await openImport(page);
   await page.locator('input[accept*="application/zip"]').setInputFiles({
     name: "demo.zip",
@@ -68,7 +70,7 @@ test("imports a locally checked ZIP into a new conversation and downloads its or
   ).toBeVisible();
   await importButton.click();
   await expect(
-    page.getByRole("dialog", { name: "Upload Project" }),
+    page.getByRole("dialog", { name: "Import project" }),
   ).toHaveCount(0);
   await expect(
     page

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 
 test("reopens history with null tool arguments and continues rendering messages", async ({
   page,
@@ -67,11 +67,13 @@ test("reopens history with null tool arguments and continues rendering messages"
     await flushConversationPersistence();
     return messages;
   });
+  await openActiveProject(page);
   await expect(
     page.getByText("History recovery request", { exact: true }),
   ).toBeVisible();
   await page.reload();
   await waitForAppReady(page);
+  await openActiveProject(page);
   await expect(
     page.getByText("History recovery request", { exact: true }),
   ).toBeVisible();

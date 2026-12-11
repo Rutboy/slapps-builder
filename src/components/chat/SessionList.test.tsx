@@ -37,7 +37,7 @@ function setConversations(conversations: Conversation[]) {
 function renderSessionList() {
   return render(
     <TooltipProvider>
-      <SessionList onClose={vi.fn()} />
+      <SessionList onBlank={vi.fn()} onSelect={vi.fn()} onLaunch={vi.fn()} />
     </TooltipProvider>,
   );
 }
@@ -64,11 +64,7 @@ describe("SessionList batching", () => {
     expect(screen.queryByText("Session 7")).not.toBeInTheDocument();
 
     const loadMore = screen.getByRole("button", { name: "Show more" });
-    expect(loadMore).toHaveClass(
-      "text-[11px]",
-      "font-normal",
-      "text-muted-foreground/60",
-    );
+    expect(loadMore).toBeEnabled();
     await user.click(loadMore);
 
     expect(screen.getByText("Session 3")).toBeVisible();
@@ -93,7 +89,7 @@ describe("SessionList batching", () => {
     renderSessionList();
 
     const search = screen.getByRole("textbox", {
-      name: "Search conversations",
+      name: "Search apps",
     });
     await user.type(search, "Session");
 

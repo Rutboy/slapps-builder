@@ -24,6 +24,7 @@ export function StorageTab() {
   const pruneSnapshots = useSnapshotStore((s) => s.pruneSnapshots);
   const memories = useMemoryStore((s) => s.memories);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resetError, setResetError] = useState(false);
   const [extraDomains, setExtraDomains] = useState<{
     attachments: ExtraStorageEstimate;
     projectAssets: ExtraStorageEstimate;
@@ -51,6 +52,28 @@ export function StorageTab() {
       active = false;
     };
   }, [conversations, memories, snapshots]);
+
+  async function resetBuilderData() {
+    if (
+      !(await requestConfirmation({
+        title: t.settings.reset.label,
+        message: t.settings.reset.warning,
+        confirmLabel: t.settings.reset.confirm,
+        cancelLabel: t.settings.reset.cancel,
+        destructive: true,
+      }))
+    )
+      return;
+    setResetError(false);
+    try {
+      const { clearAllStorageDomains } =
+        await import("../../../lib/storage/registry");
+      await clearAllStorageDomains();
+      window.location.reload();
+    } catch {
+      setResetError(true);
+    }
+  }
 
   const report = useMemo(
     () =>
@@ -228,7 +251,7 @@ export function StorageTab() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 justify-start px-2 text-xs"
+            className="h-auto min-h-8 justify-start whitespace-normal px-2 text-left text-xs"
             onClick={cleanArchived}
             disabled={report.cleanup.archivedConversationIds.length === 0}
           >
@@ -268,6 +291,25 @@ export function StorageTab() {
           </p>
         )}
       </div>
+      <section className="mt-4 space-y-2 border-t pt-4">
+        <h3 className="text-sm font-medium">{t.settings.reset.label}</h3>
+        <p className="text-xs leading-5 text-muted-foreground">
+          {t.settings.reset.warning}
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="text-destructive"
+          onClick={() => void resetBuilderData()}
+        >
+          {t.settings.reset.button}
+        </Button>
+        {resetError && (
+          <p role="alert" className="text-xs text-destructive">
+            {t.settings.reset.failed}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

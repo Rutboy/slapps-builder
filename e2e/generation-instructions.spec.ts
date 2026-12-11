@@ -1,5 +1,6 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
+import { openActiveProject } from "./helpers/app-ready";
 
 interface ModelHarness {
   url: string;
@@ -144,6 +145,7 @@ async function seedProject(page: Page, modelUrl: string): Promise<void> {
       }),
     );
   }, modelUrl);
+  await openActiveProject(page);
 }
 
 test("delivers an update after the current tool without restarting the task", async ({
@@ -165,7 +167,7 @@ test("delivers an update after the current tool without restarting the task", as
       .fill("Also keep the original layout.");
     await expect(
       page.getByRole("button", { name: "Stop", exact: true }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(
       page.getByText("Also keep the original layout.", { exact: true }),

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
+import { useSettingsStore } from "../store/settings";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppLayout } from "./AppLayout";
@@ -102,7 +104,7 @@ describe("AppLayout", () => {
     );
     expect(screen.getByTestId("chat-interface")).toHaveAttribute(
       "data-min-size",
-      "360",
+      "320",
     );
     expect(screen.getByTestId("chat-interface")).toHaveClass(
       "min-h-0",
@@ -110,7 +112,11 @@ describe("AppLayout", () => {
     );
   });
 
-  it("renders only the chat surface on mobile", () => {
+  it("switches between mobile surfaces and keeps the chat mounted", async () => {
+    useSettingsStore.setState((s) => ({
+      system: { ...s.system, language: "en" },
+    }));
+    const user = userEvent.setup();
     render(<AppLayout layout="mobile" chat={chat} workspace={workspace} />);
 
     expect(screen.getByTestId("mobile-layout")).toContainElement(
@@ -118,5 +124,10 @@ describe("AppLayout", () => {
     );
     expect(screen.queryByTestId("workspace-content")).not.toBeInTheDocument();
     expect(screen.queryByTestId("panel-group")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "App workspace" }));
+    expect(screen.getByTestId("workspace-content")).toBeVisible();
+    expect(screen.getByTestId("chat-content")).not.toBeVisible();
+    await user.click(screen.getByRole("button", { name: "AI chat" }));
+    expect(screen.getByTestId("chat-content")).toBeVisible();
   });
 });

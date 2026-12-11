@@ -1,83 +1,68 @@
-import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { useT } from "../../i18n";
+import {
+  Activity,
+  CircleAlert,
+  CircleCheck,
+  Loader2,
+  Square,
+} from "lucide-react";
+import { useResolvedLocale, useT } from "../../i18n";
+import type { GenerationActivity } from "../../hooks/useGenerator";
 
-const TYPE_DELAY_MS = 85;
-const HOLD_DELAY_MS = 3_000;
-const DELETE_DELAY_MS = 50;
-const GAP_DELAY_MS = 200;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
-
-export function GeneratingIndicator() {
-  const t = useT();
-  const verbs = t.message.generatingVerbs;
-  const [index, setIndex] = useState(0);
-  const [visibleLength, setVisibleLength] = useState(0);
-  const [deleting, setDeleting] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
-  const target = `${verbs[index] ?? verbs[0] ?? ""}…`;
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    update();
-    media.addEventListener?.("change", update);
-    return () => media.removeEventListener?.("change", update);
-  }, []);
-
-  useEffect(() => {
-    setIndex(0);
-    setVisibleLength(0);
-    setDeleting(false);
-  }, [verbs]);
-
-  useEffect(() => {
-    if (!target) return;
-    if (reducedMotion) {
-      setVisibleLength(target.length);
-      setDeleting(false);
-      return;
-    }
-
-    let delay = TYPE_DELAY_MS;
-    let next: () => void;
-    if (!deleting && visibleLength < target.length) {
-      next = () => setVisibleLength((length) => length + 1);
-    } else if (!deleting) {
-      delay = HOLD_DELAY_MS;
-      next = () => setDeleting(true);
-    } else if (visibleLength > 0) {
-      delay = DELETE_DELAY_MS;
-      next = () => setVisibleLength((length) => length - 1);
-    } else {
-      delay = GAP_DELAY_MS;
-      next = () => {
-        setIndex(Math.floor(Math.random() * verbs.length));
-        setDeleting(false);
-      };
-    }
-
-    const timeout = window.setTimeout(next, delay);
-    return () => window.clearTimeout(timeout);
-  }, [deleting, reducedMotion, target, verbs.length, visibleLength]);
+export function GeneratingIndicator({
+  activity,
+  busy,
+}: {
+  activity?: GenerationActivity;
+  busy: boolean;
+}) {
+  const { generation: labels } = useT();
+  const locale = useResolvedLocale();
+  const phase = activity?.phase;
+  const usage = activity?.usage;
+  const Icon = busy
+    ? Loader2
+    : phase === "completed"
+      ? CircleCheck
+      : phase === "stopped"
+        ? Square
+        : phase === "partial" || phase === "failed"
+          ? CircleAlert
+          : Activity;
+  const count = (value: number | "unknown") =>
+    typeof value === "number" ? value.toLocaleString(locale) : "—";
 
   return (
-    <div
-      className="flex h-7 shrink-0 items-center gap-2 py-1 text-sm text-muted-foreground"
-      role="status"
-      aria-live="polite"
-    >
-      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-      <span aria-hidden="true">{target.slice(0, visibleLength)}</span>
-      <span className="sr-only">{target}</span>
+    <div className="border-t bg-card px-3 pt-2 text-xs text-muted-foreground">
+      <div role="status" className="flex items-center gap-2 font-medium">
+        <Icon
+          size={15}
+          className={
+            busy ? "text-primary motion-safe:animate-spin" : "shrink-0"
+          }
+          aria-hidden="true"
+        />
+        <span>{phase ? labels[phase] : labels.working}</span>
+      </div>
+      {usage && !busy && (
+        <details className="mt-1 pl-5">
+          <summary className="w-fit cursor-pointer py-1">
+            {labels.details}
+          </summary>
+          <p className="max-w-prose leading-5">
+            {labels.counts
+              .replace("{requests}", count(usage.modelCalls))
+              .replace("{tools}", count(usage.toolCalls))
+              .replace("{retries}", count(usage.retries))
+              .replace("{repairs}", count(usage.repairs))}
+          </p>
+          <p className="leading-5">
+            {labels.tokens
+              .replace("{input}", count(usage.inputTokens))
+              .replace("{output}", count(usage.outputTokens))}
+          </p>
+          <p className="leading-5">{labels.verification[usage.verification]}</p>
+        </details>
+      )}
     </div>
   );
 }

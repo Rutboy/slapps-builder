@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageSquarePlus, PanelLeftClose, Search } from "lucide-react";
+import { LayoutGrid, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useConversationStore, DEFAULT_TITLE } from "../../store/conversation";
-import { useSettingsStore } from "../../store/settings";
 import {
   getNextVisibleCount,
   getVisibleListWindow,
@@ -20,17 +13,17 @@ import { SessionItem } from "./session-list/SessionItem";
 import { SessionGroup } from "./session-list/SessionGroup";
 
 interface SessionListProps {
-  onClose: () => void;
+  onBlank: () => void;
+  onSelect: (id: string) => void;
+  onLaunch: (id: string) => void;
 }
 
 const SESSION_LIST_BATCH = 5;
 
-export function SessionList({ onClose }: SessionListProps) {
+export function SessionList({ onBlank, onSelect, onLaunch }: SessionListProps) {
   const t = useT();
   const conversations = useConversationStore((s) => s.conversations);
-  const activeId = useConversationStore((s) => s.activeId);
-  const switchConversation = useConversationStore((s) => s.switchConversation);
-  const createConversation = useConversationStore((s) => s.createConversation);
+  const fork = useConversationStore((s) => s.forkConversation);
   const deleteConversation = useConversationStore((s) => s.deleteConversation);
   const renameConversation = useConversationStore((s) => s.renameConversation);
   const pinConversation = useConversationStore((s) => s.pinConversation);
@@ -41,7 +34,6 @@ export function SessionList({ onClose }: SessionListProps) {
   const unarchiveConversation = useConversationStore(
     (s) => s.unarchiveConversation,
   );
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
@@ -95,7 +87,6 @@ export function SessionList({ onClose }: SessionListProps) {
   const archived = useMemo(() => sorted.filter((c) => c.archived), [sorted]);
 
   const hasGroups = pinned.length > 0 || archived.length > 0;
-  const deleteDisabled = Object.keys(conversations).length <= 1;
   const sessionWindow = useMemo(
     () =>
       getVisibleListWindow(
@@ -129,150 +120,101 @@ export function SessionList({ onClose }: SessionListProps) {
     [archived, isSearching, visibleArchivedCount],
   );
 
-  const handleNew = () => {
-    createConversation();
-    onClose();
-  };
-
-  const handleSelect = useCallback(
-    (id: string) => {
-      switchConversation(id);
-      onClose();
-    },
-    [switchConversation, onClose],
-  );
-
   const displayTitle = useCallback(
     (conv: Conversation) =>
       conv.title === DEFAULT_TITLE ? t.chat.newApp : conv.title,
     [t.chat.newApp],
   );
 
-  const handleSmartRename = useCallback(
-    async (convId: string) => {
-      const conv = useConversationStore.getState().conversations[convId];
-      if (!conv || conv.messages.length === 0) return;
-
-      const ai = useSettingsStore.getState().ai;
-      if (!ai.apiKey || !ai.apiBaseUrl || !ai.model) return;
-
-      setRenamingId(convId);
-      try {
-        const { generateSmartTitle } =
-          await import("../../lib/utils/smart-title");
-        const title = await generateSmartTitle(conv.messages, {
-          apiType: ai.apiType,
-          apiBaseUrl: ai.apiBaseUrl,
-          apiKey: ai.apiKey,
-          model: ai.model,
-        });
-        if (title) {
-          renameConversation(convId, title);
-        }
-      } finally {
-        setRenamingId(null);
-      }
-    },
-    [renameConversation],
-  );
-
   const renderItem = (conv: Conversation) => (
     <SessionItem
       key={conv.id}
       conv={conv}
-      isActive={conv.id === activeId}
-      isSmartRenaming={renamingId === conv.id}
-      defaultEditValue={conv.title === DEFAULT_TITLE ? "" : conv.title}
-      displayTitle={displayTitle}
-      onSelect={handleSelect}
+      title={displayTitle(conv)}
+      onSelect={onSelect}
+      onLaunch={onLaunch}
       onRename={renameConversation}
-      onSmartRename={handleSmartRename}
+      onDuplicate={() =>
+        renameConversation(
+          fork(conv.id),
+          t.product.copyTitle.replace("{name}", displayTitle(conv)),
+        )
+      }
       pin={pinConversation}
       unpin={unpinConversation}
       archive={archiveConversation}
       unarchive={unarchiveConversation}
       onDelete={deleteConversation}
-      deleteDisabled={deleteDisabled}
     />
   );
 
-  const renderLoadMore = (hiddenCount: number, onClick: () => void) =>
-    hiddenCount > 0 ? (
-      <div className="px-3 py-1">
+  const renderWindow = (
+    items: Conversation[],
+    hiddenCount: number,
+    onMore: () => void,
+  ) => (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map(renderItem)}
+      </div>
+      {hiddenCount > 0 && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 w-full text-[11px] font-normal text-muted-foreground/60 hover:text-muted-foreground"
-          onClick={onClick}
+          className="mt-2 text-muted-foreground"
+          onClick={onMore}
         >
           {t.sessions.loadMore}
         </Button>
-      </div>
-    ) : null;
+      )}
+    </>
+  );
 
   return (
-    <nav
-      aria-label={t.sessions.title}
-      className="flex h-full flex-col overflow-hidden bg-background"
+    <section
+      id="app-library"
+      aria-labelledby="library-heading"
+      className="scroll-mt-3 border-t pt-6 sm:pt-7"
     >
-      <header className="flex items-center justify-between border-b px-3 py-2.5">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              aria-label={t.sessions.close}
-              className="h-8 w-8"
-            >
-              <PanelLeftClose size={18} aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t.sessions.close}</TooltipContent>
-        </Tooltip>
-        <h2 className="text-sm font-medium">{t.sessions.title}</h2>
-        <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={handleNew}
-                aria-label={t.commandPalette.actions.newConversation}
-              >
-                <MessageSquarePlus size={18} aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t.commandPalette.actions.newConversation}
-            </TooltipContent>
-          </Tooltip>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="library-heading"
+          className="text-xl font-semibold tracking-tight"
+        >
+          {t.sessions.title}
+        </h2>
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:justify-end">
+          {Object.keys(conversations).length > 0 && (
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.sessions.searchPlaceholder}
+                aria-label={t.sessions.searchPlaceholder}
+                name="app-search"
+                autoComplete="off"
+                className="h-9 w-full pl-8 text-sm sm:w-48"
+              />
+            </div>
+          )}
+          <Button type="button" size="sm" variant="outline" onClick={onBlank}>
+            <Plus aria-hidden="true" />
+            {t.product.blank}
+          </Button>
         </div>
       </header>
-      <div className="px-3 py-3">
-        <div className="relative">
-          <Search
-            size={14}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-          />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.sessions.searchPlaceholder}
-            aria-label={t.sessions.searchPlaceholder}
-            name="session-search"
-            autoComplete="off"
-            className="h-8 pl-8 text-sm"
-          />
-        </div>
-      </div>
-      <ScrollArea className="flex-1">
+      <div className="space-y-3">
         {sorted.length === 0 ? (
-          <p className="px-3 py-4 text-xs text-muted-foreground text-center">
-            {t.sessions.emptySearch}
-          </p>
+          <div className="flex items-center gap-3 rounded-xl border border-dashed px-4 py-5 text-sm text-muted-foreground sm:px-5">
+            <LayoutGrid aria-hidden="true" className="size-5 shrink-0" />
+            {isSearching ? t.sessions.emptySearch : t.product.emptyLibrary}
+          </div>
         ) : hasGroups ? (
           <>
             <SessionGroup
@@ -281,11 +223,17 @@ export function SessionList({ onClose }: SessionListProps) {
               open={isSearching || pinnedOpen}
               onOpenChange={setPinnedOpen}
             >
-              {pinnedWindow.visible.map(renderItem)}
-              {renderLoadMore(pinnedWindow.hiddenCount, () =>
-                setVisiblePinnedCount((count) =>
-                  getNextVisibleCount(count, pinned.length, SESSION_LIST_BATCH),
-                ),
+              {renderWindow(
+                pinnedWindow.visible,
+                pinnedWindow.hiddenCount,
+                () =>
+                  setVisiblePinnedCount((count) =>
+                    getNextVisibleCount(
+                      count,
+                      pinned.length,
+                      SESSION_LIST_BATCH,
+                    ),
+                  ),
               )}
             </SessionGroup>
             <SessionGroup
@@ -294,11 +242,17 @@ export function SessionList({ onClose }: SessionListProps) {
               open={isSearching || normalOpen}
               onOpenChange={setNormalOpen}
             >
-              {normalWindow.visible.map(renderItem)}
-              {renderLoadMore(normalWindow.hiddenCount, () =>
-                setVisibleNormalCount((count) =>
-                  getNextVisibleCount(count, normal.length, SESSION_LIST_BATCH),
-                ),
+              {renderWindow(
+                normalWindow.visible,
+                normalWindow.hiddenCount,
+                () =>
+                  setVisibleNormalCount((count) =>
+                    getNextVisibleCount(
+                      count,
+                      normal.length,
+                      SESSION_LIST_BATCH,
+                    ),
+                  ),
               )}
             </SessionGroup>
             <SessionGroup
@@ -307,29 +261,33 @@ export function SessionList({ onClose }: SessionListProps) {
               open={isSearching || archivedOpen}
               onOpenChange={setArchivedOpen}
             >
-              {archivedWindow.visible.map(renderItem)}
-              {renderLoadMore(archivedWindow.hiddenCount, () =>
-                setVisibleArchivedCount((count) =>
-                  getNextVisibleCount(
-                    count,
-                    archived.length,
-                    SESSION_LIST_BATCH,
+              {renderWindow(
+                archivedWindow.visible,
+                archivedWindow.hiddenCount,
+                () =>
+                  setVisibleArchivedCount((count) =>
+                    getNextVisibleCount(
+                      count,
+                      archived.length,
+                      SESSION_LIST_BATCH,
+                    ),
                   ),
-                ),
               )}
             </SessionGroup>
           </>
         ) : (
           <>
-            {sessionWindow.visible.map(renderItem)}
-            {renderLoadMore(sessionWindow.hiddenCount, () =>
-              setVisibleSessionCount((count) =>
-                getNextVisibleCount(count, sorted.length, SESSION_LIST_BATCH),
-              ),
+            {renderWindow(
+              sessionWindow.visible,
+              sessionWindow.hiddenCount,
+              () =>
+                setVisibleSessionCount((count) =>
+                  getNextVisibleCount(count, sorted.length, SESSION_LIST_BATCH),
+                ),
             )}
           </>
         )}
-      </ScrollArea>
-    </nav>
+      </div>
+    </section>
   );
 }

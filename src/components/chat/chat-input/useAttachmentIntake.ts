@@ -61,7 +61,9 @@ function formatAttachmentError(
   }
 }
 
-async function releaseStoredAttachments(attachments: readonly Attachment[]) {
+export async function releaseStoredAttachments(
+  attachments: readonly Attachment[],
+) {
   await Promise.allSettled(
     attachments.map(async (attachment) => {
       if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);

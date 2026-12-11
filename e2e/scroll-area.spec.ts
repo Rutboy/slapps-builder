@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { waitForAppReady } from "./helpers/app-ready";
+import { openActiveProject, waitForAppReady } from "./helpers/app-ready";
 
 async function mountScrollArea(page: Page) {
   await page.route("**/__scroll_area_test__", (route) =>
@@ -73,15 +73,15 @@ test("animates both handles without reflow and preserves wheel, track and drag s
     await expect.poll(() => visualThickness(visual, axis)).toBeCloseTo(4, 1);
     const box = (await bar.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const middle = await visual.evaluate(
-      (node, axis) =>
-        new Promise<number>((resolve) =>
-          requestAnimationFrame(() =>
-            resolve(node.getBoundingClientRect()[axis]),
-          ),
-        ),
-      axis,
-    );
+    const middle = await visual.evaluate(async (node, axis) => {
+      const idle = node.getBoundingClientRect()[axis];
+      for (let frame = 0; frame < 8; frame++) {
+        await new Promise(requestAnimationFrame);
+        const size = node.getBoundingClientRect()[axis];
+        if (size > idle) return size;
+      }
+      return node.getBoundingClientRect()[axis];
+    }, axis);
     expect(middle).toBeGreaterThan(4);
     expect(middle).toBeLessThan(8);
     await expect.poll(() => visualThickness(visual, axis)).toBeCloseTo(8, 1);
@@ -155,6 +155,7 @@ test("keeps virtualized messages scrollable and follows new messages only at the
     useSettingsStore.setState((state: { system: object }) => ({
       system: { ...state.system, language: "en" },
     }));
+    useConversationStore.getState().createConversation();
     useConversationStore.getState().setMessages(
       Array.from({ length: 80 }, (_, index) => ({
         id: `scroll-message-${index}`,
@@ -163,6 +164,7 @@ test("keeps virtualized messages scrollable and follows new messages only at the
       })),
     );
   });
+  await openActiveProject(page);
   const viewport = page.locator('[data-slot="scroll-area-viewport"]').first();
   await expect
     .poll(() =>
@@ -231,6 +233,7 @@ test("preserves file-tree drops and keeps settings actions visible while scrolli
     useSettingsStore.setState((state: { system: object }) => ({
       system: { ...state.system, language: "en" },
     }));
+    useConversationStore.getState().createConversation();
     useConversationStore.getState().replaceProject({
       files: {
         "index.html": "<h1>File-tree scrolling</h1>",
@@ -247,6 +250,7 @@ test("preserves file-tree drops and keeps settings actions visible while scrolli
       activeFile: "index.html",
     });
   });
+  await openActiveProject(page);
   await page.getByRole("button", { name: "Code", exact: true }).click();
   const files = page.getByLabel("Files", { exact: true });
   await expect

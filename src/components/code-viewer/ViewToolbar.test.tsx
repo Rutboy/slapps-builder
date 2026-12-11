@@ -24,7 +24,6 @@ describe("ViewToolbar preview availability", () => {
           onViewModeChange={vi.fn()}
           deviceSize="desktop"
           onDeviceSizeChange={vi.fn()}
-          files={{ "index.html": "<body />" }}
           onReloadPreview={onReloadPreview}
         />
       </TooltipProvider>,

@@ -201,7 +201,8 @@ const localforageStorage = {
       .catch(() => undefined)
       .then(() => localforage.setItem(name, value));
     pendingConversationPersistence = pending;
-    await pending;
+    // Zustand does not await this adapter; explicit flush callers can observe the failure.
+    await pending.catch(() => undefined);
   },
   removeItem: async (name: string) => {
     const pending = pendingConversationPersistence
@@ -236,7 +237,7 @@ interface ConversationState {
   switchConversation: (id: string) => void;
   setDefaultPreviewView: (view: PreviewView) => void;
   setDefaultPreviewViewForConversation: (id: string, view: PreviewView) => void;
-  forkConversation: () => string;
+  forkConversation: (sourceId?: string) => string;
   setPendingUserInstructions: (
     id: string,
     updater: Updater<PendingUserInstruction[]>,
@@ -513,9 +514,9 @@ export const useConversationStore = create<ConversationState>()(
           return id;
         },
 
-        forkConversation: () => {
+        forkConversation: (sourceId = get().activeId ?? undefined) => {
           const s = get();
-          const src = s.activeId ? s.conversations[s.activeId] : null;
+          const src = sourceId ? s.conversations[sourceId] : null;
           const id = crypto.randomUUID();
           const conv = normalizeConversationProjectState<Conversation>({
             id,

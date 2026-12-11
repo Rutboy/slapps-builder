@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "../../i18n";
+import { staticProjectError } from "../../lib/static-profile";
 import { useConversationStore } from "../../store/conversation";
 import {
   stageProjectFromDirectoryHandle,
@@ -66,7 +67,7 @@ export function ProjectImportDialog({
   const [phase, setPhase] = useState<"reading" | "importing" | null>(null);
   const [staged, setStaged] = useState<StagedProjectImport | null>(null);
   const [error, setError] = useState<{
-    phase: "reading" | "importing";
+    phase: "reading" | "importing" | "unsupported";
     detail: string;
   } | null>(null);
   const busy = phase !== null;
@@ -109,8 +110,14 @@ export function ProjectImportDialog({
     setStaged(null);
     try {
       const result = await loader(controller.signal);
-      if (!controller.signal.aborted && operationRef.current === controller)
+      if (controller.signal.aborted || operationRef.current !== controller)
+        return;
+      const unsupported = result && staticProjectError(result.files);
+      if (unsupported) {
+        setError({ phase: "unsupported", detail: unsupported });
+      } else {
         setStaged(result);
+      }
     } catch (reason: unknown) {
       if (
         !controller.signal.aborted &&
@@ -322,7 +329,9 @@ export function ProjectImportDialog({
               <p>
                 {error.phase === "reading"
                   ? t.chat.projectImport.readFailed
-                  : t.chat.projectImport.failed}
+                  : error.phase === "unsupported"
+                    ? t.chat.projectImport.unsupported
+                    : t.chat.projectImport.failed}
               </p>
               <details className="text-xs">
                 <summary className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring">

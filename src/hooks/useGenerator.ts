@@ -101,6 +101,23 @@ function userMessageTextForDraft(message: Message): string {
     .join("\n");
 }
 
+export interface GenerationActivity {
+  conversationId: string;
+  phase:
+    | "preparing"
+    | "responding"
+    | "reading"
+    | "writing"
+    | "checking"
+    | "repairing"
+    | "retrying"
+    | "completed"
+    | "partial"
+    | "stopped"
+    | "failed";
+  usage?: GenerationUsage;
+}
+
 export function useGenerator({
   settings,
   setMessages,
@@ -114,6 +131,7 @@ export function useGenerator({
   const generationRunEpochRef = useRef(0);
   const logicalRunIdRef = useRef<string | null>(null);
   const instructionSequenceRef = useRef(0);
+  const [activity, setActivity] = useState<GenerationActivity>();
   const [runState, setRunState] = useState<GeneratorRunState>("idle");
   const [lastError, setLastError] = useState<StructuredGenerationError | null>(
     null,
@@ -162,6 +180,7 @@ export function useGenerator({
             cancelPendingToolCalls(messages, reason),
           );
       }
+      if (reason !== "user-stopped") setActivity(undefined);
       generationRunEpochRef.current += 1;
       generatorRef.current?.abort();
       generatorRef.current = null;
@@ -233,6 +252,13 @@ export function useGenerator({
       setIsThinkingStreaming(false);
       const classified = classifyGenerationError(err);
       setLastError(classified);
+      const conversationId = runConversationIdRef.current;
+      if (conversationId)
+        setActivity({
+          conversationId,
+          phase: classified.kind === "aborted" ? "stopped" : "failed",
+          usage: generatorRef.current?.getLastUsage?.(),
+        });
       setRunState(classified.kind === "aborted" ? "aborted" : "error");
       setMessages((prev) => [
         ...(options.replaceExisting ? removeErrorMessages(prev) : prev),
@@ -419,6 +445,18 @@ export function useGenerator({
       runConversationIdRef.current = conversationId;
       runIdentityRef.current = identity;
       logicalRunIdRef.current = crypto.randomUUID();
+      const report = (
+        phase: GenerationActivity["phase"],
+        usage?: GenerationUsage,
+      ) =>
+        setActivity((previous) =>
+          previous?.conversationId === conversationId &&
+          previous.phase === phase &&
+          previous.usage === usage
+            ? previous
+            : { conversationId, phase, usage },
+        );
+      report("preparing");
       setRunState("preparing");
       setLastError(null);
       setLastUsage(undefined);
@@ -483,6 +521,7 @@ export function useGenerator({
         const generatorEvents: GeneratorEvents = {
           onText: (delta) => {
             if (!isCurrentCandidate()) return;
+            report("responding");
             setRunState("streaming");
             setIsThinkingStreaming(false);
             flushThinkingBuffer();
@@ -490,6 +529,7 @@ export function useGenerator({
           },
           onThinking: (delta) => {
             if (!isCurrentCandidate()) return;
+            report("responding");
             setRunState("streaming");
             setIsThinkingStreaming(true);
             outputSchedulerRef.current?.push("thinking", delta);
@@ -497,6 +537,13 @@ export function useGenerator({
           onToolCall: (name, id) => {
             if (!isCurrentCandidate()) return;
             setIsThinkingStreaming(false);
+            report(
+              name === "list_files" ||
+                name === "read_files" ||
+                name === "search_in_files"
+                ? "reading"
+                : "writing",
+            );
             setRunState("executingTool");
             flushOutputBuffers();
 
@@ -585,6 +632,9 @@ export function useGenerator({
             if (!isCurrentCandidate()) return;
             setFiles(newFiles);
           },
+          onRepair: () => {
+            if (isCurrentCandidate()) report("repairing");
+          },
           onComplete: (result) => {
             if (!isCurrentCandidate()) return;
             setLastUsage(result.usage);
@@ -604,11 +654,16 @@ export function useGenerator({
                   (item.status === "queued" || item.status === "delivering"),
               )
             ) {
+              report("preparing");
               flushOutputBuffers();
               setRunState("preparing");
               return;
             }
             setIsThinkingStreaming(false);
+            report(
+              result.aborted ? "stopped" : incomplete ? "partial" : "completed",
+              result.usage,
+            );
             setRunState(incomplete ? "idle" : "completed");
             flushOutputBuffers();
             if (incomplete && !result.aborted) {
@@ -618,13 +673,10 @@ export function useGenerator({
                 {
                   role: "assistant",
                   content:
-                    reason &&
-                    reason in generationStopMessages &&
-                    reason !== "model_limit"
-                      ? generationStopMessages[
+                    reason && Object.hasOwn(generationStopMessages, reason)
+                      ? getT().generation.stops[
                           reason as keyof typeof generationStopMessages
-                        ] +
-                        " Your saved changes are available. Send a new request to continue."
+                        ]
                       : getT().message.toolBudgetReached,
                   isError: true,
                 },
@@ -638,12 +690,14 @@ export function useGenerator({
             flushOutputBuffers();
             setIsThinkingStreaming(false);
             setLastError(classifyGenerationError(error));
+            report("failed", candidate?.getLastUsage?.());
             setRunState("error");
             console.error("Generation error:", error);
           },
           onRetry: (attempt, maxAttempts, error) => {
             if (!isCurrentCandidate()) return;
             setIsThinkingStreaming(false);
+            report("retrying");
             clearOutputBuffers();
             console.warn(
               `Retrying API request (${attempt}/${maxAttempts}):`,
@@ -669,6 +723,7 @@ export function useGenerator({
             userInstructions: { prepare: prepareUserInstructions },
             verifyFiles: async (newFiles, signal) => {
               if (!isCurrentCandidate()) return null;
+              report("checking");
               try {
                 const { findings } = await publishStaticSnapshot(
                   newFiles,
@@ -790,9 +845,12 @@ export function useGenerator({
 
   const stop = useCallback(() => {
     flushOutputBuffers();
-    const generator = generatorRef.current;
+    const conversationId = runConversationIdRef.current;
+    const usage = generatorRef.current?.getLastUsage?.();
     invalidateGenerator("user-stopped");
-    setLastUsage(generator?.getLastUsage?.());
+    if (conversationId)
+      setActivity({ conversationId, phase: "stopped", usage });
+    setLastUsage(usage);
     setRunState("aborted");
     createSnapshotForCurrentState();
   }, [flushOutputBuffers, invalidateGenerator]);
@@ -862,6 +920,7 @@ export function useGenerator({
     moveFile,
     compressContext,
     invalidateGenerator,
+    activity,
     runState,
     lastError,
     lastUsage,

@@ -11,12 +11,18 @@ export function SettingsWarning({ onOpenSettings }: SettingsWarningProps) {
   const t = useT();
 
   return (
-    <Card className="p-4 bg-yellow-50 border-yellow-200">
+    <Card className="bg-muted/50 p-4 shadow-none">
       <div className="flex items-start gap-3">
-        <Settings size={20} className="text-yellow-600 mt-0.5 shrink-0" />
+        <Settings
+          aria-hidden="true"
+          size={20}
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        />
         <div className="flex-1">
-          <h3 className="font-medium text-yellow-900 text-sm mb-1">{t.warning.title}</h3>
-          <p className="text-xs text-yellow-800 mb-3">{t.warning.desc}</p>
+          <h3 className="mb-1 text-sm font-medium">{t.warning.title}</h3>
+          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+            {t.warning.desc}
+          </p>
           <Button onClick={onOpenSettings} size="sm">
             {t.warning.openSettings}
           </Button>
