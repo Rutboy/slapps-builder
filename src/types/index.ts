@@ -263,6 +263,8 @@ export interface Conversation {
   checkout?: ConversationCheckout;
   id: string;
   title: string;
+  /** Provisional prompt title or a name already assigned to the project. */
+  titleState?: "pending" | "set";
   messages: _Message[];
   pendingUserInstructions?: PendingUserInstruction[];
   files: _ProjectFiles;

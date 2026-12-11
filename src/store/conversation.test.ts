@@ -770,6 +770,15 @@ describe("conversation store", () => {
     ).toEqual([]);
   });
 
+  it("keeps a manually selected title that equals the old default on reload", async () => {
+    const id = useConversationStore.getState().createConversation();
+    useConversationStore.getState().renameConversation(id, "New App");
+    await useConversationStore.persist.rehydrate();
+    expect(useConversationStore.getState().conversations[id].title).toBe(
+      "New App",
+    );
+  });
+
   it("reload retains cancelled draft content without automatically replaying it", async () => {
     const id = useConversationStore.getState().createConversation();
     useConversationStore.getState().setPendingUserInstructions(id, [

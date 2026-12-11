@@ -7,6 +7,7 @@ import { DEFAULT_TITLE, useConversationStore } from "../store/conversation";
 import { useSnapshotStore } from "../store/snapshot";
 import { useSettingsStore } from "../store/settings";
 import { useGenerator } from "./useGenerator";
+import type { GeneratorEvents } from "../lib/ai/generator-types";
 
 const { generateSmartTitle, hydrate, createGenerator } = vi.hoisted(() => ({
   generateSmartTitle: vi.fn(),
@@ -280,6 +281,62 @@ describe("useGenerator optimistic request lifecycle", () => {
     });
 
     expect(generateSmartTitle).not.toHaveBeenCalled();
+  });
+
+  it("names the first generated project from inert HTML and keeps its name on later edits", async () => {
+    const conversationId = useConversationStore.getState().createConversation();
+    const html = `<!doctype html><head>
+      <!-- <title>Comment</title> -->
+      <script>const text = "<title>Script</title>";</script>
+      <template><title>Template</title></template>
+      <TITLE data-note="a > b">  Income &amp; expenses&nbsp;\n overview </TITLE>
+      <meta name="application-name" content="Secondary title">
+      </head>`;
+    const sources = [html, "<title>Renamed page</title>"];
+    createGenerator.mockImplementation((_config, events: GeneratorEvents) => ({
+      abort: vi.fn(),
+      syncMessages: vi.fn(),
+      setSystemPromptSuffix: vi.fn(),
+      async generate() {
+        const files = { "index.html": sources.shift()! };
+        const result = { files, messages: [], text: "", aborted: false, maxIterationsReached: false };
+        events.onFileChange?.(files, []);
+        events.onComplete?.(result);
+        return result;
+      },
+    }));
+    const hook = renderGenerator();
+    for (const prompt of ["Make a budget calculator", "Rename the page"]) {
+      await act(async () => {
+        await hook.result.current.generate(prompt);
+      });
+      expect(useConversationStore.getState().conversations[conversationId].title)
+        .toBe("Income & expenses overview");
+    }
+    expect(generateSmartTitle).not.toHaveBeenCalled();
+  });
+
+  it("keeps a manual title set while the first generation is pending", async () => {
+    const conversationId = useConversationStore.getState().createConversation();
+    const hook = renderGenerator();
+    createGenerator.mockImplementation((_config, events: GeneratorEvents) => ({
+      abort: vi.fn(),
+      syncMessages: vi.fn(),
+      setSystemPromptSuffix: vi.fn(),
+      async generate() {
+        useConversationStore.getState().renameConversation(conversationId, "Make a planner");
+        const files = { "index.html": "<title>Weekly planner</title>" };
+        const result = { files, messages: [], text: "", aborted: false, maxIterationsReached: false };
+        events.onFileChange?.(files, []);
+        events.onComplete?.(result);
+        return result;
+      },
+    }));
+    await act(async () => {
+      await hook.result.current.generate("Make a planner");
+    });
+    expect(useConversationStore.getState().conversations[conversationId].title)
+      .toBe("Make a planner");
   });
 
   it("resets the local title after withdrawing the first request", async () => {

@@ -60,7 +60,11 @@ export function useTitleAndCompression({
 
       useConversationStore
         .getState()
-        .renameConversation(conversationId, provisionalTitle);
+        .renameConversation(
+          conversationId,
+          provisionalTitle,
+          localTitleOnly ? { provisional: true } : undefined,
+        );
       if (localTitleOnly) return;
       titleTasksRef.current.add(conversationId);
       try {

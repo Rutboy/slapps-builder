@@ -27,6 +27,7 @@ import type {
 } from "../types";
 import { useFileOperations } from "./useFileOperations";
 import { useTitleAndCompression } from "./useTitleAndCompression";
+import { projectTitleFromHTML } from "../lib/utils/project-title";
 import {
   classifyGenerationError,
   formatGenerationErrorMessage,
@@ -659,6 +660,14 @@ export function useGenerator({
               setRunState("preparing");
               return;
             }
+            const state = useConversationStore.getState();
+            const project = state.conversations[conversationId];
+            if (!incomplete && project?.titleState === "pending") {
+              const title = projectTitleFromHTML(
+                project.files["index.html"] ?? "",
+              );
+              state.renameConversation(conversationId, title ?? project.title);
+            }
             setIsThinkingStreaming(false);
             report(
               result.aborted ? "stopped" : incomplete ? "partial" : "completed",
@@ -888,11 +897,11 @@ export function useGenerator({
         ...attachment,
       })),
     };
-    const retainedMessages =
-      useConversationStore.getState().conversations[conversationId]?.messages ??
-      [];
+    const retained =
+      useConversationStore.getState().conversations[conversationId];
     if (
-      !retainedMessages.some(
+      retained?.titleState === "pending" &&
+      !retained.messages.some(
         (message) => message.role === "user" && !message.metadata?.origin,
       )
     ) {

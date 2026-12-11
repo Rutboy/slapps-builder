@@ -277,7 +277,11 @@ interface ConversationState {
     id: string,
     ctx: CompressedContext,
   ) => void;
-  renameConversation: (id: string, title: string) => void;
+  renameConversation: (
+    id: string,
+    title: string,
+    options?: { provisional?: true },
+  ) => void;
   pinConversation: (id: string) => void;
   unpinConversation: (id: string) => void;
   archiveConversation: (id: string) => void;
@@ -1103,13 +1107,18 @@ export const useConversationStore = create<ConversationState>()(
           });
         },
 
-        renameConversation: (id, title) => {
+        renameConversation: (id, title, options) => {
           set((s) => {
             if (!s.conversations[id]) return s;
             return {
               conversations: {
                 ...s.conversations,
-                [id]: { ...s.conversations[id], title, updatedAt: Date.now() },
+                [id]: {
+                  ...s.conversations[id],
+                  title,
+                  titleState: options?.provisional ? "pending" : "set",
+                  updatedAt: Date.now(),
+                },
               },
             };
           });
@@ -1215,7 +1224,10 @@ export const useConversationStore = create<ConversationState>()(
               };
               changed = true;
             }
-            if (convs[id].title === "新应用" || convs[id].title === "New App") {
+            if (
+              !convs[id].titleState &&
+              (convs[id].title === "新应用" || convs[id].title === "New App")
+            ) {
               convs[id] = { ...convs[id], title: DEFAULT_TITLE };
               changed = true;
             }

@@ -81,7 +81,7 @@ async function mockModel(page: Page) {
               name: "write_file",
               args: {
                 path: "index.html",
-                content: `<!doctype html><meta charset="utf-8"><h1>${round === 2 ? "Weekly planner" : "Weekend planner"}</h1>`,
+                content: `<!doctype html><meta charset="utf-8"><title>${round === 2 ? "Weekly planner &amp; notes" : "Weekend planner"}</title><h1>${round === 2 ? "Weekly planner" : "Weekend planner"}</h1>`,
               },
             }
           : undefined;
@@ -178,6 +178,7 @@ test("creates from the first-launch prompt, edits with AI and CodeMirror, rolls 
   await button(page, "Back to my apps").click();
   const listing = page.locator("[data-project-id]");
   await expect(listing).toHaveCount(1);
+  await expect(listing.getByRole("heading")).toHaveText("Weekly planner & notes");
   await expect(listing.locator("time")).toBeVisible();
   await listing.getByRole("button", { name: "Edit", exact: true }).click();
   await page
@@ -220,6 +221,9 @@ test("creates from the first-launch prompt, edits with AI and CodeMirror, rolls 
     await (await JSZip.loadAsync(bytes)).file("index.html")?.async("string"),
   ).toContain("Weekly planner");
   await button(page, "Back to my apps").click();
+  await page.reload();
+  await expect(listing.getByRole("heading")).toHaveText("Weekly planner & notes");
+  expect(model.requests).toHaveLength(5);
   await importZip(page, "Restored planner", bytes);
   await expect(
     frame(page).getByRole("heading", { name: "Weekly planner" }),
