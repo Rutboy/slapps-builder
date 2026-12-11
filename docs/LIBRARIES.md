@@ -1,0 +1,84 @@
+# Локальные библиотеки приложений
+
+Подключайте нужную библиотеку обычным локальным `<script>` перед кодом приложения. Сохраняйте регистр и точную версию пути. Для вложенных HTML-страниц используйте относительный путь к корню проекта. Builder подставляет проверенные файлы в снимок Runtime, а ZIP включает только использованные скрипты и их лицензии. Установку пакетов и сборку для проекта выполнять не нужно.
+
+Каталог ниже генерируется из [реестра](../src/lib/library-registry.json). В примерах разметка и скрипты расположены в корневом `index.html`.
+
+## Chart.js 4.5.1
+
+Canvas charts. MIT (Chart.js and bundled @kurkle/color). Размер скрипта 208 522 байт. [Документация](https://www.chartjs.org/docs/latest/) · [LICENSE.txt](../public/vendor/chart.js/4.5.1/LICENSE.txt), [LICENSE-kurkle-color.txt](../public/vendor/chart.js/4.5.1/LICENSE-kurkle-color.txt)
+
+```html
+<canvas role="img" aria-label="Units for A and B"></canvas>
+<script crossorigin="anonymous" src="./vendor/chart.js/4.5.1/chart.umd.min.js"></script>
+<script>
+  new Chart(document.querySelector('canvas'), {type:'bar',data:{labels:['A','B'],datasets:[{label:'Units',data:[2,4]}]}});
+</script>
+```
+
+Canvas 2D. Use number/category scales. Date adapters, plugins and worker integration are outside the bundle.
+
+## Day.js 1.11.23
+
+Parsing, formatting and manipulating dates. MIT. Размер скрипта 7 161 байт. [Документация](https://day.js.org/docs/en/installation/browser) · [LICENSE.txt](../public/vendor/dayjs/1.11.23/LICENSE.txt)
+
+```html
+<output></output>
+<script crossorigin="anonymous" src="./vendor/dayjs/1.11.23/dayjs.min.js"></script>
+<script>
+  document.querySelector('output').textContent = dayjs('2026-03-01').add(7, 'day').format('YYYY-MM-DD');
+</script>
+```
+
+Core with English locale. No separate plugins, locales or timezone adapter.
+
+## SortableJS 1.15.6
+
+Pointer and touch reordering of lists. MIT. Размер скрипта 45 092 байт. [Документация](https://github.com/SortableJS/Sortable/tree/1.15.6) · [LICENSE.txt](../public/vendor/sortablejs/1.15.6/LICENSE.txt)
+
+```html
+<ul><li>Aster</li><li>Birch</li></ul>
+<script crossorigin="anonymous" src="./vendor/sortablejs/1.15.6/Sortable.min.js"></script>
+<script>
+  Sortable.create(document.querySelector('ul'), {animation:120,onEnd(event){ console.log(event.oldIndex, event.newIndex); }});
+</script>
+```
+
+Keep keyboard-accessible move controls and update application state in onEnd. Keep state in memory.
+
+## Papa Parse 5.5.3
+
+Local CSV parsing and serialization. MIT. Размер скрипта 19 419 байт. [Документация](https://www.papaparse.com/docs) · [LICENSE.txt](../public/vendor/papaparse/5.5.3/LICENSE.txt)
+
+```html
+<output></output>
+<script crossorigin="anonymous" src="./vendor/papaparse/5.5.3/papaparse.min.js"></script>
+<script>
+  const {data,errors}=Papa.parse('name,amount\nAster,12', {header:true,skipEmptyLines:true,worker:false}); document.querySelector('output').textContent = JSON.stringify({data,errors});
+</script>
+```
+
+Use local File objects or strings. Keep worker and download disabled. Render values as text. Use escapeFormulae for spreadsheet export.
+
+## Lucide 1.33.0
+
+Inline SVG icons. ISC and MIT (Feather-derived icons). Размер скрипта 419 264 байт. [Документация](https://lucide.dev/guide/lucide) · [LICENSE.txt](../public/vendor/lucide/1.33.0/LICENSE.txt)
+
+```html
+<button type="button"><i data-lucide="check" aria-hidden="true"></i> Confirm</button>
+<script crossorigin="anonymous" src="./vendor/lucide/1.33.0/lucide.min.js"></script>
+<script>
+  lucide.createIcons();
+</script>
+```
+
+The global bundle includes all icons. Give icon-only buttons accessible names.
+
+## Добавление и версии
+
+1. Выберите точную версию браузерной сборки и проверьте лицензию, встроенные зависимости, объём, источники ресурсов и требования к браузеру. Сверьте целостность исходного пакета.
+2. Сохраните неизменённые байты скрипта и все уведомления в `public/vendor/<id>/<version>/`. Запишите метаданные, размеры и SHA-256 в реестр.
+3. Проверьте запуск в существующем sandbox и CSP, импорт и ZIP на независимом статическом сервере. Обновите отчёт и выполните `node scripts/library-docs.mjs`.
+4. Сохраняйте уже выпущенные пути и байты для открываемых проектов и истории. Добавляйте версии отдельными записями. Переход на новую версию выполняется явной правкой ссылок.
+
+Объявляйте зависимости буквальными ссылками. Runtime публикует только выбранные ресурсы и сохраняет действующий CSP. Реестр проверяет свои ресурсы, происхождение произвольного JavaScript он определить не может.
