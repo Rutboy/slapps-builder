@@ -1,4 +1,6 @@
-# User Guide
+# Open Builder user guide (inherited)
+
+For the current slapps builder interface, see the [product workflows](UX.md).
 
 [Back to README](../README.md) · [简体中文](user-guide.zh-CN.md)
 

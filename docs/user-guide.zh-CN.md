@@ -1,4 +1,6 @@
-# 使用指南
+# Open Builder 用户指南（历史）
+
+当前 slapps builder 的操作见[产品流程](UX.md)。
 
 [返回 README](../README.zh-CN.md) · [English](user-guide.md)
 

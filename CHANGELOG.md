@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a prompt-first home screen and an app library with run, edit, rename, duplicate, source export and confirmed removal.
+- Run an app in a dedicated Builder view using the existing sandbox and storage session lifecycle. Keep app data controls in the trusted UI and test profiles under diagnostics.
+- Move history and source export into the project bar, show acknowledged browser saves and real generation activity, and add mobile chat/workspace switching.
+- Organize settings around AI model, appearance, data and advanced options. Add Russian alongside English and Simplified Chinese.
+
 - Integrate independently released slapps sdk 0.1.0 through the managed library registry.
 - Start a local SQLite Storage API with the sandboxed preview. Support two test profiles, transactional quotas and separate JSON export or confirmed deletion.
 - Bound generation by model and tool calls, time, retries and token limits. Preserve written files and tool history on an incomplete run.
