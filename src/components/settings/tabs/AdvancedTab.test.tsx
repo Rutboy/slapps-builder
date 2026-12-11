@@ -10,27 +10,10 @@ import {
   validateImageCompressionQualityDraft,
 } from "./AdvancedTab";
 
-const infraMocks = vi.hoisted(() => ({
-  isTauri: vi.fn(() => true),
-  getProxyLog: vi.fn(() => []),
-  clearProxyLog: vi.fn(),
-}));
-const mcpMocks = vi.hoisted(() => ({
-  getMcpPlatformCapabilities: vi.fn(async () => ({ skillScripts: true })),
-}));
-
-vi.mock("../../../lib/infra/proxy", () => infraMocks);
-vi.mock("../../../lib/mcp/tauri-host", () => mcpMocks);
-
 describe("AdvancedTab", () => {
   beforeEach(() => {
     useSettingsStore.setState({
       system: { ...systemDefaults, language: "en" },
-    });
-    vi.clearAllMocks();
-    infraMocks.isTauri.mockReturnValue(true);
-    mcpMocks.getMcpPlatformCapabilities.mockResolvedValue({
-      skillScripts: true,
     });
   });
 

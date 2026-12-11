@@ -10,7 +10,6 @@ import { ProjectImportDialog } from "./ProjectImportDialog";
 const importMocks = vi.hoisted(() => ({
   stageDirectory: vi.fn(),
   stageFileList: vi.fn(),
-  stageTauriDirectory: vi.fn(),
   stageZip: vi.fn(),
 }));
 
@@ -21,7 +20,6 @@ vi.mock("../../lib/utils/project-import", async (importOriginal) => {
     ...original,
     stageProjectFromDirectoryHandle: importMocks.stageDirectory,
     stageProjectFromFileList: importMocks.stageFileList,
-    stageProjectFromTauriDirectory: importMocks.stageTauriDirectory,
     stageProjectFromZip: importMocks.stageZip,
   };
 });
@@ -50,7 +48,6 @@ describe("ProjectImportDialog", () => {
     useSettingsStore.setState((state) => ({
       system: { ...state.system, language: "en" },
     }));
-    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
     Reflect.deleteProperty(window, "showDirectoryPicker");
   });
 

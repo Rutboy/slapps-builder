@@ -170,32 +170,6 @@ export function isSensitiveProjectPath(path: string): boolean {
   );
 }
 
-export interface PreviewFilePolicy {
-  readonly allowedPublicEnvKeys?: ReadonlySet<string>;
-  readonly includeServerFiles?: boolean;
-}
-
-export const DEFAULT_PREVIEW_FILE_POLICY: PreviewFilePolicy = Object.freeze({
-  allowedPublicEnvKeys: new Set<string>(),
-  includeServerFiles: false,
-});
-
-function projectPublicEnv(
-  content: string,
-  allowedKeys: ReadonlySet<string>,
-): string {
-  if (allowedKeys.size === 0) return "";
-  return content
-    .split(/\r?\n/)
-    .filter((line) => {
-      const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-      return (
-        !!match && match[1].startsWith("VITE_") && allowedKeys.has(match[1])
-      );
-    })
-    .join("\n");
-}
-
 /** Canonical files remain untouched; model consumers receive a non-secret copy. */
 export function projectFilesForModel(files: ProjectFiles): ProjectFiles {
   return Object.fromEntries(
@@ -209,28 +183,19 @@ export function projectFilesForModel(files: ProjectFiles): ProjectFiles {
   );
 }
 
-/** Sandpack receives only browser-safe files and explicitly allowed public env. */
-export function projectFilesForPreview(
-  files: ProjectFiles,
-  policy: PreviewFilePolicy = DEFAULT_PREVIEW_FILE_POLICY,
-): ProjectFiles {
-  const allowedPublicEnvKeys = policy.allowedPublicEnvKeys ?? new Set<string>();
+/** Give the Static Runtime only browser-safe sources with credentials redacted. */
+export function projectFilesForPreview(files: ProjectFiles): ProjectFiles {
   const projected: ProjectFiles = {};
   for (const [path, content] of Object.entries(files)) {
-    if (hasUnsafeProjectPathCharacters(path)) continue;
-    if (isEnvironmentSecretPath(path)) {
-      const publicEnv = projectPublicEnv(content, allowedPublicEnvKeys);
-      if (publicEnv) projected[path] = publicEnv;
-      continue;
-    }
-    if (isSensitiveProjectPath(path) || isAuthorityFilePath(path)) continue;
-    const segments = normalized(path).split("/");
     if (
-      !policy.includeServerFiles &&
-      segments.some((segment) => SERVER_PATH_SEGMENTS.has(segment))
-    ) {
+      hasUnsafeProjectPathCharacters(path) ||
+      isSensitiveProjectPath(path) ||
+      isAuthorityFilePath(path) ||
+      normalized(path)
+        .split("/")
+        .some((segment) => SERVER_PATH_SEGMENTS.has(segment))
+    )
       continue;
-    }
     projected[path] = redactProjectFileSecrets(content);
   }
   return projected;

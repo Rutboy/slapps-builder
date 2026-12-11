@@ -80,8 +80,6 @@ const baseProps = {
   onSetFiles: vi.fn(),
   onImportProject: vi.fn(() => ({ ok: true as const })),
   files: {},
-  template: "vite-react-ts",
-  previewMode: "sandpack" as const,
   onReloadPreview: vi.fn(),
   isProjectInitialized: false,
   showInlinePreview: false,

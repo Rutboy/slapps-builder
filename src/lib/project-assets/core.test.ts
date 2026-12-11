@@ -36,7 +36,6 @@ import {
   detectProjectAssetMimeType,
   getProjectAssetBlob,
   normalizeProjectAssets,
-  projectFilesForSandpack,
   readProjectAssetBytes,
   releaseUnreferencedProjectAssetBlobs,
   stageProjectAsset,
@@ -86,7 +85,7 @@ describe("project assets", () => {
       Uint8Array.from({ length: 12 }, (_, i) => [79, 84, 84, 79][i] ?? 0),
     ],
   ])(
-    "round trips %s resources into preview and source ZIP with intact bytes",
+    "round trips %s resources into source ZIP with intact bytes",
     async (extension, mimeType, bytes) => {
       const staged = await stageProjectAsset(
         `public/resource.${extension}`,
@@ -102,8 +101,6 @@ describe("project assets", () => {
         { "style.css": `body{background:url(/resource.${extension})}` },
         assets,
       );
-      const projected = await projectFilesForSandpack(files, assets);
-      expect(projected["style.css"]).toContain(`data:${mimeType};base64,`);
       const zip = await JSZip.loadAsync(
         await (await buildProjectZip(files, assets)).arrayBuffer(),
       );
@@ -157,12 +154,6 @@ describe("project assets", () => {
     expect(files[asset.modulePath]).toContain("export default new URL(");
     expect(files[asset.modulePath]).not.toContain("data:image");
     expect(await readProjectAssetBytes(asset)).toEqual(pngBytes);
-
-    const previewFiles = await projectFilesForSandpack(files, {
-      [asset.path]: asset,
-    });
-    expect(previewFiles[asset.modulePath]).toContain("data:image/png;base64,");
-    expect(files[asset.modulePath]).not.toContain("data:image");
 
     const archive = await buildProjectZip(files, { [asset.path]: asset });
     const zip = await JSZip.loadAsync(await archive.arrayBuffer());
@@ -277,90 +268,7 @@ describe("project assets", () => {
     ).toBe(createProjectAssetModule(normalized[legacy.path]));
   });
 
-  it("projects canonical JS, TS, CSS, and public asset references for preview only", async () => {
-    const publicStaged = await stageProjectAsset(
-      "public/logo.png",
-      new Blob([Uint8Array.from(pngBytes).buffer], { type: "image/png" }),
-      "image/png",
-    );
-    const sourceStaged = await stageProjectAsset(
-      "src/assets/icon.png",
-      new Blob([Uint8Array.from(pngBytes).buffer], { type: "image/png" }),
-      "image/png",
-    );
-    const publicAsset = createProjectAssetRecord(
-      publicStaged,
-      await storeStagedProjectAsset(publicStaged),
-    );
-    const sourceAsset = createProjectAssetRecord(
-      sourceStaged,
-      await storeStagedProjectAsset(sourceStaged),
-    );
-    const canonical = addProjectAssetModules(
-      {
-        "src/App.tsx": [
-          'import icon from "./assets/icon.png";',
-          'const logo = "/logo.png";',
-          "export default () => <><img src={icon} /><img src={logo} /></>;",
-        ].join("\n"),
-        "src/legacy.js": [
-          'import iconUrl from "./assets/icon.png";',
-          'const icon = require("./assets/icon.png");',
-          "export { icon, iconUrl };",
-        ].join("\n"),
-        "src/views/Page.ts": 'export { default } from "../assets/icon.png";',
-        "src/styles.css": [
-          ".icon { background: url('./assets/icon.png'); }",
-          '.logo { mask-image: url("/logo.png"); }',
-          '.label::before { content: "url(/logo.png)"; }',
-        ].join("\n"),
-        "index.html":
-          '<p>https://example.com</p><img src="/logo.png" srcset="/logo.png 1x, logo.png 2x"><img src=./logo.png>',
-      },
-      {
-        [publicAsset.path]: publicAsset,
-        [sourceAsset.path]: sourceAsset,
-      },
-    );
-
-    const preview = await projectFilesForSandpack(canonical, {
-      [publicAsset.path]: publicAsset,
-      [sourceAsset.path]: sourceAsset,
-    });
-
-    expect(preview["src/App.tsx"]).toContain(
-      `from "./generated-assets/${sourceAsset.modulePath.split("/").pop()}"`,
-    );
-    expect(preview["src/App.tsx"]).toContain(
-      'const logo = "data:image/png;base64,',
-    );
-    expect(preview["src/legacy.js"]).toContain(
-      `from "./generated-assets/${sourceAsset.modulePath.split("/").pop()}"`,
-    );
-    expect(preview["src/legacy.js"]).toContain(
-      `require("./generated-assets/${sourceAsset.modulePath.split("/").pop()}")`,
-    );
-    expect(preview["src/views/Page.ts"]).toContain(
-      `from "../generated-assets/${sourceAsset.modulePath.split("/").pop()}"`,
-    );
-    expect(preview["src/styles.css"]).toContain(
-      "background: url('data:image/png;base64,",
-    );
-    expect(preview["src/styles.css"]).toContain(
-      'mask-image: url("data:image/png;base64,',
-    );
-    expect(preview["src/styles.css"]).toContain('content: "url(/logo.png)"');
-    expect(preview["index.html"]).toContain("https://example.com");
-    expect(preview["index.html"]).toContain('src="data:image/png;base64,');
-    expect(preview["index.html"]).toContain(" 1x, data:image/png;base64,");
-    expect(preview["index.html"]).toContain("src=data:image/png;base64,");
-    expect(preview["index.html"]).not.toContain("logo.png");
-    expect(preview[sourceAsset.modulePath]).toContain("data:image/png;base64,");
-    expect(canonical["src/App.tsx"]).toContain('from "./assets/icon.png"');
-    expect(canonical["src/styles.css"]).toContain("./assets/icon.png");
-  });
-
-  it("fails the whole preview projection when an asset Blob is missing or corrupt", async () => {
+  it("rejects missing and corrupt Blobs before serving or exporting assets", async () => {
     const staged = await stageProjectAsset(
       "public/logo.png",
       new Blob([Uint8Array.from(pngBytes).buffer], { type: "image/png" }),
@@ -376,9 +284,9 @@ describe("project assets", () => {
     );
 
     stores.get("project-assets")?.delete(asset.blobRef);
-    await expect(
-      projectFilesForSandpack(files, { [asset.path]: asset }),
-    ).rejects.toThrow(/unavailable locally/i);
+    await expect(readProjectAssetBytes(asset)).rejects.toThrow(
+      /unavailable locally/i,
+    );
 
     stores.get("project-assets")?.set(
       asset.blobRef,
@@ -387,7 +295,7 @@ describe("project assets", () => {
       }),
     );
     await expect(
-      projectFilesForSandpack(files, { [asset.path]: asset }),
+      buildProjectZip(files, { [asset.path]: asset }),
     ).rejects.toThrow(/integrity checks/i);
   });
 

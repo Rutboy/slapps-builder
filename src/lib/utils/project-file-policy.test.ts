@@ -27,17 +27,10 @@ describe("project file consumer policies", () => {
     expect(projected["certs/client.pem"]).toBeUndefined();
   });
 
-  it("keeps private, authority, and server files out of Sandpack", () => {
+  it("keeps private, authority, and server files out of the Static Runtime preview", () => {
     const projected = projectFilesForPreview(files);
     expect(Object.keys(projected)).toEqual(["src/App.tsx", ".env.example"]);
-  });
-
-  it("projects only explicitly allowed public VITE variables", () => {
-    const projected = projectFilesForPreview(files, {
-      allowedPublicEnvKeys: new Set(["VITE_PUBLIC_URL"]),
-    });
-    expect(projected[".env"]).toBe("VITE_PUBLIC_URL=/public");
-    expect(projected[".env"]).not.toContain("DATABASE_URL");
+    expect(JSON.stringify(projected)).not.toContain("VITE_PUBLIC_URL");
   });
 
   it("recognizes common credential and key paths", () => {

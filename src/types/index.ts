@@ -96,13 +96,6 @@ export interface ThinkingBlock {
   id: string;
 }
 
-export interface SkillLoadItem {
-  name: string;
-  referencePaths?: string[];
-  status: "running" | "completed" | "failed" | "attention";
-  error?: string;
-}
-
 export interface ToolBlock {
   type: "tool";
   toolName: string;
@@ -110,16 +103,12 @@ export interface ToolBlock {
   path: string;
   paths?: string[];
   result: string;
-  /** Persisted rich output and original MCP identity, when applicable. */
+  /** Persisted result metadata. */
   toolOutput?: _ToolExecutionOutput;
   /** Tool call id used by the AI SDK — needed to correlate with pending UI prompts. */
   toolCallId: string;
-  /** Raw parsed arguments the AI passed to the tool. Used by interactive tools
-   *  (ask_user_question, exit_plan_mode) that render full args in the UI. */
+  /** Raw parsed arguments retained for rendering tool calls. */
   rawArgs?: Record<string, unknown>;
-  /** Presentation-only summary used when list_skills/read_skill calls from one
-   * assistant turn are rendered as a single expandable loading card. */
-  skillLoads?: SkillLoadItem[];
   id: string;
 }
 

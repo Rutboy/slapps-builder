@@ -284,14 +284,11 @@ export const en: typeof zh = {
       binary: "binary",
       symlink: "symlinks",
       redacted: "Redacted files",
-      replaceWarning:
-        "This workspace already has files. Continuing keeps the chat, replaces the files, and clears old snapshots and resumable local-agent sessions.",
       cancel: "Cancel",
       import: "Import project",
       replace: "Replace and import",
       success: "Imported {count} project files.",
     },
-    skills: "Skills",
     stopGeneration: "Stop",
     send: "Send",
     processingImages: "Processing images…",
@@ -532,19 +529,6 @@ export const en: typeof zh = {
     mobile: "Mobile",
     reloadPreview: "Reload preview",
     download: "Download",
-    designSystem: "Design system",
-    selectionCodeOnly:
-      "Element selection is unavailable in code-only projects.",
-    selectionUnsupportedTemplate:
-      "Element selection is not supported for the {template} preview template.",
-    selectionMissingIndex:
-      "Element selection needs an HTML entry file with a body element.",
-    selectionMissingEntry:
-      "Element selection is unavailable because the preview script entry could not be determined.",
-    selectionReservedPath:
-      "Element selection is unavailable because the project uses a reserved Bridge path or marker.",
-    exportedDirectory: "Exported to {path}",
-    exportDirectoryFailed: "Directory export failed: {message}",
   },
   tool: {
     cancelledReasons: {
@@ -555,15 +539,9 @@ export const en: typeof zh = {
     emptyResult: "Completed with no text output",
     results: "results",
     files: "files",
-    envOps: "ops",
     projectRoot: "(project root)",
     unknownTool: "Unknown Tool",
     truncatedInUi: "Truncated in the UI after {count} characters",
-    structuredContent: "Structured content",
-    structuredContentUnavailable: "Structured content could not be displayed",
-    mcpResultAlt: "MCP tool result",
-    embeddedResource: "Embedded {type} resource",
-    emptyEmbeddedResource: "Empty embedded resource",
     binary: "binary",
     emptyFileTree: "(empty)",
     morePathsOmitted: "{count} more paths omitted",
@@ -574,7 +552,6 @@ export const en: typeof zh = {
       failed: "Failed",
       attention: "Needs attention",
     },
-    fileHidden: "File content hidden",
     failed: "Failed: ",
     found: "Found ",
     searchResults: "search results",

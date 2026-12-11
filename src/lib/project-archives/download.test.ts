@@ -2,15 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { saveProjectArchive } from "./download";
 import { saveBlob } from "../utils/save-blob";
-const native = vi.hoisted(() => ({
-  save: vi.fn(),
-  writeFile: vi.fn(async () => undefined),
-}));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: native.save }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: native.writeFile }));
 vi.mock("./service", () => ({ projectArchiveManager: {} }));
 afterEach(() => {
-  delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
   delete (window as unknown as Record<string, unknown>).showSaveFilePicker;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -70,11 +63,11 @@ describe("project ZIP download", () => {
     }));
     (window as unknown as Record<string, unknown>).showSaveFilePicker = picker;
     const blob = new Blob(["ZIP"]);
-    const result = saveProjectArchive(blob, "website123.zip", {
+    const result = saveProjectArchive(blob, "project-version.zip", {
       preferFilePicker: true,
     });
     expect(picker).toHaveBeenCalledWith({
-      suggestedName: "website123.zip",
+      suggestedName: "project-version.zip",
       types: [{ description: "ZIP", accept: { "application/zip": [".zip"] } }],
     });
     await expect(result).resolves.toBe(true);
@@ -90,7 +83,7 @@ describe("project ZIP download", () => {
     );
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
     await expect(
-      saveProjectArchive(new Blob(), "website123.zip", {
+      saveProjectArchive(new Blob(), "project-version.zip", {
         preferFilePicker: true,
       }),
     ).resolves.toBe(false);
@@ -110,7 +103,7 @@ describe("project ZIP download", () => {
       async () => ({ createWritable: async () => writable }),
     );
     await expect(
-      saveProjectArchive(new Blob(), "website123.zip", {
+      saveProjectArchive(new Blob(), "project-version.zip", {
         preferFilePicker: true,
         signal: controller.signal,
       }),

@@ -14,6 +14,8 @@
 | Design, MCP, Skills, Local CLI, внешние инструменты и специализированные агенты | REMOVE       | Удалены реализации, ресурсы, UI, интеграции с агентом и тесты этих режимов.                                                                            |
 | Vite, Playwright, GitHub Actions                                                | ADAPT        | Один профиль запуска, разделённые origin, одна веб-проверка CI без публикации.                                                                         |
 
+Из общего модуля ресурсов также удалено преобразование ссылок и исходников для Sandpack. Static Runtime использует исходные относительные ссылки и получает проверенные байты ресурсов. Совместимость с сохранёнными модулями ресурсов поддерживается через существующее чтение и нормализацию.
+
 ## Зависимости и форматы
 
 Удалены прямые записи Sandpack React, Sandpack Client, Nodebox, MCP Client, Tauri API, Dialog, FS, Opener и CLI, AJV, html-to-image, html2canvas, js-yaml, semver и типы semver. Удалён CLI shadcn, вместе с ним — транзитивный MCP SDK. Сохранены используемые Radix-компоненты и анимации через tw-animate-css. Версии React, Vite, TypeScript, CodeMirror и AI SDK сохранились.
