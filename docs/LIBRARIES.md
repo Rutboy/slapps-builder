@@ -74,6 +74,20 @@ Inline SVG icons. ISC and MIT (Feather-derived icons). Размер скрипт
 
 The global bundle includes all icons. Give icon-only buttons accessible names.
 
+## slapps sdk 0.1.0
+
+Managed JSON storage for data that must persist across runs. MIT. Размер скрипта 9 500 байт. [Документация](https://github.com/Rutboy/slapps-sdk/blob/fa89a511b84388798c2fca91022047dd18a77fd6/docs/API.md) · [LICENSE.txt](../public/vendor/slapps-sdk/0.1.0/LICENSE.txt)
+
+```html
+<output aria-live="polite"></output>
+<script crossorigin="anonymous" src="./vendor/slapps-sdk/0.1.0/slapps.js"></script>
+<script>
+  (async () => { const count = (await slapps.storage.get('count')) ?? 0; await slapps.storage.set('count', count + 1); document.querySelector('output').textContent = count + 1; })().catch(({ code }) => { document.querySelector('output').textContent = 'Storage error: ' + code; });
+</script>
+```
+
+Use finite JSON values. Keep existing keys and JSON shapes when editing. Handle read and write errors visibly; update the UI after the write succeeds. Use this SDK for persistence. The preview sandbox cannot use localStorage or IndexedDB as substitutes. Applications must use a compatible host and cannot call its private HTTP API.
+
 ## Добавление и версии
 
 1. Выберите точную версию браузерной сборки и проверьте лицензию, встроенные зависимости, объём, источники ресурсов и требования к браузеру. Сверьте целостность исходного пакета.

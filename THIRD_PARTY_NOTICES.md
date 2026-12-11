@@ -24,6 +24,8 @@ Sandpack React, Sandpack Client and Nodebox were dependencies in earlier revisio
 
 The managed application library files under `public/vendor/` retain the notices shipped with each pinned package. The Chart.js UMD bundle includes @kurkle/color under MIT. The Lucide browser bundle carries ISC and the MIT notice for Feather-derived icons. ZIP exports carry the notices for the managed scripts they include. [Versions and license files](docs/LIBRARIES.md)
 
+The slapps sdk 0.1.0 classic script is an independently developed MIT component. Copyright © 2026 slapps sdk contributors. It is shipped byte-for-byte from commit `fa89a511b84388798c2fca91022047dd18a77fd6`, with SHA-256 `aa820e91de5d0564c33fe7d0077b89500d0bf1aae03697e0d2827ad5aca53b91`. The Storage Bridge and SQLite adapter are Builder code. [Public SDK source](https://github.com/Rutboy/slapps-sdk/tree/fa89a511b84388798c2fca91022047dd18a77fd6) · [MIT notice](public/vendor/slapps-sdk/0.1.0/LICENSE.txt)
+
 An artifact review remains required for every distribution channel. Verify the bundled packages and assets, collect their notices, and provide GPLv3 Corresponding Source when conveying covered builds. GitHub Actions remain disabled, and distribution approval remains unset. [GPLv3 sections 4–6](https://opensource.org/license/gpl-3.0)
 
 User project ZIPs contain their own source and resources. Verify the terms for any assets bundled with those projects.

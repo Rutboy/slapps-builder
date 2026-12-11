@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Integrate independently released slapps sdk 0.1.0 through the managed library registry.
+- Start a local SQLite Storage API with the sandboxed preview. Support two test profiles, transactional quotas and separate JSON export or confirmed deletion.
 - Bound generation by model and tool calls, time, retries and token limits. Preserve written files and tool history on an incomplete run.
 - Report provider usage when available. Run bounded repairs for blocking checks on the latest Static Runtime snapshot.
 - Ship a pinned local library registry. Include referenced scripts and their license notices in source ZIPs and verify their integrity on import.
