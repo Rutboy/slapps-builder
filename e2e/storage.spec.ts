@@ -62,6 +62,29 @@ async function revise(page: Page, html: string) {
   }, html);
 }
 
+async function recordRevision(page: Page, label: string) {
+  return page.evaluate(async (label) => {
+    const conversation = "/src/store/conversation.ts";
+    const snapshot = "/src/store/snapshot.ts";
+    const { useConversationStore } = await import(conversation);
+    const { useSnapshotStore } = await import(snapshot);
+    const state = useConversationStore.getState();
+    const project = state.conversations[state.activeId];
+    return useSnapshotStore
+      .getState()
+      .createSnapshot(project.id, label, project.files, project.assets)
+      .id as string;
+  }, label);
+}
+
+async function playRound(frame: FrameLocator, points: number) {
+  await frame.getByRole("button", { name: "Start round" }).click();
+  for (let point = 0; point < points; point++) {
+    await frame.getByRole("button", { name: "Hit target" }).click();
+  }
+  await frame.getByRole("button", { name: "Finish round" }).click();
+}
+
 async function ready(page: Page) {
   await expect(preview(page).locator("p[role=status]")).toHaveText("Ready");
 }
@@ -113,12 +136,7 @@ const fixtures = [
   {
     name: "game",
     key: "best",
-    async write(frame: FrameLocator) {
-      await frame.getByRole("button", { name: "Start round" }).click();
-      await frame.getByRole("button", { name: "Hit target" }).click();
-      await frame.getByRole("button", { name: "Hit target" }).click();
-      await frame.getByRole("button", { name: "Finish round" }).click();
-    },
+    write: (frame: FrameLocator) => playRound(frame, 2),
     async verify(frame: FrameLocator, saved: boolean) {
       await expect(frame.getByTestId("best")).toHaveText(saved ? "2" : "0");
     },
@@ -132,7 +150,7 @@ for (const fixture of fixtures) {
     await page.goto("/");
     await waitForAppReady(page);
     const html = await loadFixture(fixture.name);
-    await newProject(page, html, "Storage " + fixture.name);
+    const app = await newProject(page, html, "Storage " + fixture.name);
     await ready(page);
     await fixture.write(preview(page));
     await fixture.verify(preview(page), true);
@@ -150,22 +168,64 @@ for (const fixture of fixtures) {
     await page.reload();
     await ready(page);
     await fixture.verify(preview(page), true);
+    const before = await recordRevision(page, "storage-before-edit");
     await revise(
       page,
       html.replace("</html>", "<footer>Updated app source</footer></html>"),
     );
     await expect(preview(page).getByText("Updated app source")).toBeVisible();
     await fixture.verify(preview(page), true);
-    await revise(page, html);
+    await recordRevision(page, "storage-after-edit");
+    await page.evaluate(
+      async ({ app, before }) => {
+        const path = "/src/store/conversation.ts";
+        const { useConversationStore } = await import(path);
+        useConversationStore.getState().checkoutSnapshot(app, before);
+      },
+      { app, before },
+    );
     await expect(preview(page).getByText("Updated app source")).toHaveCount(0);
     await ready(page);
     await fixture.verify(preview(page), true);
+    if (fixture.name === "habits") {
+      await page.evaluate(async () => {
+        const path = "/src/store/conversation.ts";
+        const { useConversationStore } = await import(path);
+        useConversationStore.getState().ensureWritableBranch();
+      });
+      await revise(
+        page,
+        html.replace("</html>", "<footer>Branched app source</footer></html>"),
+      );
+      await expect(
+        preview(page).getByText("Branched app source"),
+      ).toBeVisible();
+      await ready(page);
+      await fixture.verify(preview(page), true);
+    }
     await profile(page).selectOption("B");
     await ready(page);
     await fixture.verify(preview(page), false);
+    if (fixture.name === "game") {
+      await playRound(preview(page), 1);
+      await expect(preview(page).getByTestId("best")).toHaveText("1");
+    }
     await profile(page).selectOption("A");
     await ready(page);
     await fixture.verify(preview(page), true);
+    if (fixture.name === "game") {
+      await profile(page).selectOption("B");
+      await ready(page);
+      await expect(preview(page).getByTestId("best")).toHaveText("1");
+    } else {
+      const deleteLabel =
+        fixture.name === "habits" ? "Delete habit" : "Delete subscription";
+      await preview(page).getByRole("button", { name: deleteLabel }).click();
+      await fixture.verify(preview(page), false);
+      await page.reload();
+      await ready(page);
+      await fixture.verify(preview(page), false);
+    }
   });
 }
 

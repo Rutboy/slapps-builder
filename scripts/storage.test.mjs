@@ -146,7 +146,7 @@ test("HTTP privacy, capability authentication, strict request handling and sessi
   let time = 0;
   let current = true;
   const claimed = new Set();
-  const storage = openStorage(":memory:");
+  const storage = openStorage(":memory:", { ...storageLimits, keys: 1 });
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -256,6 +256,12 @@ test("HTTP privacy, capability authentication, strict request handling and sessi
   ]);
   assert.equal((await send("clear", {}, token)).result, true);
   assert.equal((await send("usage", {}, token)).result.keys, 0);
+  const writes = await Promise.all([
+    send("rpc", request("storage.set", "first", 1), token),
+    send("rpc", request("storage.set", "second", 2), token),
+  ]);
+  assert.deepEqual(writes.map(({ status }) => status).sort(), [200, 413]);
+  assert.equal((await send("usage", {}, token)).result.keys, 1);
   assert.equal((await send("revoke", {}, token)).result, true);
   assert.equal((await send("rpc", request("storage.keys"), token)).status, 401);
   assert.equal((await send("start", start)).status, 401);
@@ -280,4 +286,20 @@ test("HTTP privacy, capability authentication, strict request handling and sessi
     (await send("rpc", request("storage.keys"), last.result.token)).status,
     401,
   );
+  const openAnother = () =>
+    send("start", {
+      ...start,
+      viewer: crypto.randomUUID(),
+      snapshot: crypto.randomUUID(),
+      generation: crypto.randomUUID(),
+    });
+  const active = [];
+  for (let count = 0; count < 32; count++) {
+    const response = await openAnother();
+    assert.equal(response.status, 200);
+    active.push(response.result.token);
+  }
+  assert.equal((await openAnother()).error.code, "RATE_LIMITED");
+  assert.equal((await send("revoke", {}, active[0])).status, 200);
+  assert.equal((await openAnother()).status, 200);
 });
