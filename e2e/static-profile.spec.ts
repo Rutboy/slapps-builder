@@ -250,9 +250,16 @@ for (const [fixture, title] of [
     const archive = await JSZip.loadAsync(
       await readFile((await downloaded.path())!),
     );
-    expect(await archive.file("index.html")!.async("string")).toBe(html);
-    expect(await archive.file("style.css")!.async("string")).toBe(css);
-    expect(await archive.file("script.js")!.async("string")).toBe(javascript);
+    for (const [file, expected] of [
+      ["index.html", html],
+      ["style.css", css],
+      ["script.js", javascript],
+    ]) {
+      const actual = await archive.file(file)!.async("string");
+      expect(actual.replaceAll("\r\n", "\n"), file).toBe(
+        expected.replaceAll("\r\n", "\n"),
+      );
+    }
     if (fixture === "multipage") {
       expect(
         await archive.file("images/trail.gif")!.async("nodebuffer"),
@@ -316,6 +323,48 @@ setTimeout(() => { throw new Error("Synthetic preview error"); }, 20);
     ),
   );
   await expect(errors).not.toContainText("Invalid sender");
+});
+
+test("allows a local PNG blob in the sandbox and rejects blob scripts and fetches", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await mode(page, "Code").click();
+  await editFile(page, "script.js", `
+const results = document.body.dataset;
+const pixels = document.createElement("canvas");
+pixels.width = 2;
+pixels.height = 1;
+pixels.toBlob(async (png) => {
+  const url = URL.createObjectURL(png);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    results.png = image.naturalWidth + "x" + image.naturalHeight;
+  } catch { results.png = "blocked"; }
+  try { await fetch(url); results.blobFetch = "allowed"; }
+  catch { results.blobFetch = "blocked"; }
+  URL.revokeObjectURL(url);
+}, "image/png");
+const script = document.createElement("script");
+const scriptUrl = URL.createObjectURL(new Blob([
+  'document.body.dataset.blobScript = "ran";',
+], { type: "text/javascript" }));
+script.src = scriptUrl;
+script.addEventListener("load", () => URL.revokeObjectURL(scriptUrl));
+script.addEventListener("error", () => {
+  results.blobScript = "blocked";
+  URL.revokeObjectURL(scriptUrl);
+});
+document.head.append(script);
+`);
+  await mode(page, "Preview").click();
+  const body = preview(page).locator("body");
+  await expect(body).toHaveAttribute("data-blob-script", "blocked");
+  await expect(body).toHaveAttribute("data-blob-fetch", "blocked");
+  await expect(body).toHaveAttribute("data-png", "2x1");
+  await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
 });
 
 test("refuses a ZIP that requires a framework or build", async ({ page }) => {

@@ -41,10 +41,14 @@ test("publishes complete immutable snapshots and serves relative files with MIME
   const { id } = await first.json();
   const base = origin + "/snapshots/" + id + "/";
   const entry = await fetch(base + "index.html");
-  assert.match(
-    entry.headers.get("content-security-policy"),
-    /sandbox allow-scripts/,
-  );
+  const policy = entry.headers.get("content-security-policy").split("; ");
+  assert.ok(policy.includes("sandbox allow-scripts"));
+  assert.ok(policy.includes("default-src 'none'"));
+  assert.ok(policy.includes(`script-src ${base} 'unsafe-inline'`));
+  assert.ok(policy.includes(`connect-src ${base}`));
+  assert.deepEqual(policy.filter((directive) => directive.includes("blob:")), [
+    `img-src ${base} data: blob:`,
+  ]);
   assert.match(await entry.text(), /^<!doctype html><script.*pages\/main.js/);
   assert.match(
     (await fetch(base + "pages/help.html")).headers.get("content-type"),

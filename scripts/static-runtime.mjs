@@ -302,7 +302,7 @@ export function createStaticRuntime(
         `frame-ancestors ${builderOrigin}`,
         `script-src ${scope} 'unsafe-inline'`,
         `style-src ${scope} 'unsafe-inline'`,
-        `img-src ${scope} data:`,
+        `img-src ${scope} data: blob:`,
         `font-src ${scope}`,
         `connect-src ${scope}`,
       ].join("; "),
