@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createStaticRuntime } from "./static-runtime.mjs";
+import { libraries, libraryPath } from "../src/lib/library-registry.mjs";
 
 test("publishes complete immutable snapshots and serves relative files with MIME types", async (t) => {
   const builderOrigin = "http://localhost:53193";
@@ -78,4 +79,63 @@ test("publishes complete immutable snapshots and serves relative files with MIME
     await (await fetch(base + "pages/main.js")).text(),
     "const value = 42;",
   );
+});
+
+test("resolves only pinned libraries and verifies blocking errors on the exact upload", async (t) => {
+  const builderOrigin = "http://localhost:53193";
+  const server = createStaticRuntime(builderOrigin);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const viewer = "10000000-0000-4000-8000-000000000001";
+  const publish = (files, verify = false) =>
+    fetch(origin + "/snapshots", {
+      method: "POST",
+      headers: { Origin: builderOrigin, "Content-Type": "application/json" },
+      body: JSON.stringify({ viewer, files, verify }),
+    });
+  const path = libraryPath(libraries[0]);
+  const known = { "index.html": `<script src="./${path}"></script>` };
+  const other = libraryPath(libraries[1]);
+  assert.equal((await publish({ ...known, [path]: "tampered" })).status, 400);
+  const badVersion = await publish(
+    {
+      "index.html": '<script src="./vendor/chart.js/latest/chart.js"></script>',
+    },
+    true,
+  );
+  assert.equal(badVersion.status, 422);
+  assert.deepEqual((await badVersion.json()).findings, [
+    "Unknown managed library reference in index.html.",
+  ]);
+  const badCode = await publish(
+    {
+      "index.html":
+        '<script src="broken.js"></script><link rel="stylesheet" href="missing.css"><img src="missing.png">',
+      "broken.js": "const = ;",
+    },
+    true,
+  );
+  assert.deepEqual((await badCode.json()).findings, [
+    "JavaScript syntax error in the classic script broken.js.",
+    "Missing link file missing.css referenced from index.html.",
+    "Missing img file missing.png referenced from index.html.",
+  ]);
+  const checked = await publish(known, true);
+  assert.equal(checked.status, 201);
+  const { id, findings } = await checked.json();
+  assert.deepEqual(findings, []);
+  const base = origin + "/snapshots/" + id + "/";
+  const asset = await fetch(base + path);
+  assert.equal(asset.status, 200);
+  assert.match(
+    asset.headers.get("content-security-policy"),
+    /default-src 'none'/,
+  );
+  assert.equal(
+    (await asset.arrayBuffer()).byteLength,
+    libraries[0].script.bytes,
+  );
+  assert.equal((await fetch(base + other)).status, 404);
 });

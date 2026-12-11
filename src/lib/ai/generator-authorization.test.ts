@@ -29,7 +29,10 @@ type ToolInvoker = {
 };
 
 type GeneratorRunHarness = ToolInvoker & {
-  requestWithRetry(messages: Message[], instructions: string): Promise<Message>;
+  requestAI(
+    messages: Message[],
+    instructions: string,
+  ): Promise<{ message: Message }>;
 };
 
 function call(
@@ -376,32 +379,38 @@ describe("generator execution authorization", () => {
       },
     );
     const harness = generator as unknown as GeneratorRunHarness;
-    const request = vi.spyOn(harness, "requestWithRetry");
+    const request = vi.spyOn(harness, "requestAI");
     request
       .mockResolvedValueOnce({
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          call("delete_file", { path: "src/old.js" }, "approved-delete"),
-          call(
-            "write_file",
-            { path: "src/result.js", content: "stale" },
-            "stale-sibling",
-          ),
-        ],
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            call("delete_file", { path: "src/old.js" }, "approved-delete"),
+            call(
+              "write_file",
+              { path: "src/result.js", content: "stale" },
+              "stale-sibling",
+            ),
+          ],
+        },
       })
       .mockResolvedValueOnce({
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          call(
-            "write_file",
-            { path: "src/result.js", content: "fresh" },
-            "fresh-write",
-          ),
-        ],
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            call(
+              "write_file",
+              { path: "src/result.js", content: "fresh" },
+              "fresh-write",
+            ),
+          ],
+        },
       })
-      .mockResolvedValueOnce({ role: "assistant", content: "Done" });
+      .mockResolvedValueOnce({
+        message: { role: "assistant", content: "Done" },
+      });
 
     const result = await generator.generate("Replace the obsolete file");
 
@@ -432,23 +441,31 @@ describe("generator execution authorization", () => {
       },
     );
     const harness = generator as unknown as GeneratorRunHarness;
-    vi.spyOn(harness, "requestWithRetry")
+    vi.spyOn(harness, "requestAI")
       .mockResolvedValueOnce({
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          call("delete_file", { path: "src/a.js" }, "delete-a-first-run"),
-        ],
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            call("delete_file", { path: "src/a.js" }, "delete-a-first-run"),
+          ],
+        },
       })
-      .mockResolvedValueOnce({ role: "assistant", content: "First done" })
       .mockResolvedValueOnce({
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          call("delete_file", { path: "src/b.js" }, "delete-b-second-run"),
-        ],
+        message: { role: "assistant", content: "First done" },
       })
-      .mockResolvedValueOnce({ role: "assistant", content: "Second done" });
+      .mockResolvedValueOnce({
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            call("delete_file", { path: "src/b.js" }, "delete-b-second-run"),
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        message: { role: "assistant", content: "Second done" },
+      });
 
     await generator.generate("Delete the first obsolete file");
     await generator.generate("Delete the second obsolete file");

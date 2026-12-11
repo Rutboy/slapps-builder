@@ -20,6 +20,7 @@ interface UseTitleAndCompressionArgs {
     options?: { timeoutMs?: number; signal?: AbortSignal },
   ) => Promise<string>;
   generateTitleOverride?: UseTitleAndCompressionArgs["generateTextOverride"];
+  localTitleOnly?: boolean;
 }
 
 interface SmartTitleRequest {
@@ -34,6 +35,7 @@ export function useTitleAndCompression({
   setMessages,
   generateTextOverride,
   generateTitleOverride,
+  localTitleOnly = false,
 }: UseTitleAndCompressionArgs) {
   const titleTasksRef = useRef(new Set<string>());
 
@@ -56,10 +58,11 @@ export function useTitleAndCompression({
       const provisionalTitle = deriveFallbackTitle([firstRequest]);
       if (!provisionalTitle) return;
 
-      titleTasksRef.current.add(conversationId);
       useConversationStore
         .getState()
         .renameConversation(conversationId, provisionalTitle);
+      if (localTitleOnly) return;
+      titleTasksRef.current.add(conversationId);
       try {
         const { generateSmartTitle } = await import("../lib/utils/smart-title");
         const title = await generateSmartTitle(
@@ -85,7 +88,7 @@ export function useTitleAndCompression({
         titleTasksRef.current.delete(conversationId);
       }
     },
-    [generateTextOverride, generateTitleOverride],
+    [generateTextOverride, generateTitleOverride, localTitleOnly],
   );
 
   const compressContext = useCallback(async () => {

@@ -43,8 +43,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("WebAppGenerator unlimited runs", () => {
-  it("continues beyond 30 model iterations without a final-iteration instruction", async () => {
+describe("WebAppGenerator operation budget", () => {
+  it("uses a finite default without a final-iteration instruction", async () => {
     let requests = 0;
     streamTextMock.mockImplementation(() => {
       requests += 1;
@@ -56,6 +56,11 @@ describe("WebAppGenerator unlimited runs", () => {
               toolName: "list_files",
               input: {},
             },
+            {
+              type: "finish",
+              finishReason: "tool-calls",
+              totalUsage: { outputTokens: 3 },
+            },
           ])
         : streamParts([{ type: "text-delta", text: "All work finished." }]);
     });
@@ -63,14 +68,20 @@ describe("WebAppGenerator unlimited runs", () => {
     const result = await createGenerator({}).generate("Inspect every module");
 
     expect(result).toMatchObject({
-      text: "All work finished.",
+      text: "",
       aborted: false,
-      maxIterationsReached: false,
+      maxIterationsReached: true,
+      usage: {
+        modelCalls: 20,
+        toolCalls: 20,
+        inputTokens: "unknown",
+        outputTokens: 60,
+      },
     });
     expect(
       result.messages.filter((message) => message.role === "tool"),
-    ).toHaveLength(35);
-    expect(streamTextMock).toHaveBeenCalledTimes(36);
+    ).toHaveLength(20);
+    expect(streamTextMock).toHaveBeenCalledTimes(20);
     const signals = new Set(
       streamTextMock.mock.calls.map(([request]) => request.abortSignal),
     );
@@ -80,6 +91,188 @@ describe("WebAppGenerator unlimited runs", () => {
         ([request]) => !request.instructions.includes("Final iteration"),
       ),
     ).toBe(true);
+  });
+
+  it("finishes tool history when a tool group exceeds its budget", async () => {
+    streamTextMock.mockReturnValue(
+      streamParts([
+        {
+          type: "tool-call",
+          toolCallId: "one",
+          toolName: "list_files",
+          input: {},
+        },
+        {
+          type: "tool-call",
+          toolCallId: "two",
+          toolName: "write_file",
+          input: { path: "late.txt", content: "late" },
+        },
+      ]),
+    );
+    const result = await createGenerator({ maxToolCalls: 1 }).generate(
+      "Inspect",
+    );
+    expect(result.termination).toBe("tool_limit");
+    expect(result.usage?.toolCalls).toBe(1);
+    expect(result.files).not.toHaveProperty("late.txt");
+    expect(
+      result.messages
+        .filter(({ role }) => role === "tool")
+        .map(({ tool_call_id }) => tool_call_id),
+    ).toEqual(["one", "two"]);
+  });
+
+  it("stops a series of malformed or failing file calls", async () => {
+    streamTextMock.mockImplementation(() =>
+      streamParts([
+        {
+          type: "tool-call",
+          toolCallId: String(streamTextMock.mock.calls.length),
+          toolName: "read_files",
+          input: { paths: ["missing.js"] },
+        },
+      ]),
+    );
+    const result = await createGenerator().generate("Inspect the missing file");
+    expect(result.termination).toBe("repeated_tool_error");
+    expect(result.usage).toMatchObject({ modelCalls: 3, toolCalls: 3 });
+  });
+
+  it("aborts an in-flight stream at the operation deadline", async () => {
+    streamTextMock.mockImplementation(({ abortSignal }) => ({
+      stream: (async function* () {
+        await new Promise<void>((resolve) =>
+          abortSignal.addEventListener("abort", resolve, { once: true }),
+        );
+        yield { type: "abort" };
+      })(),
+    }));
+    const result = await createGenerator({ maxDurationMs: 20 }).generate(
+      "Inspect",
+    );
+    expect(result.termination).toBe("deadline");
+    expect(streamTextMock.mock.calls[0][0].abortSignal.aborted).toBe(true);
+  });
+
+  it("records provider token details and treats a truncated response as incomplete", async () => {
+    streamTextMock.mockReturnValue(
+      streamParts([
+        {
+          type: "finish",
+          finishReason: "length",
+          totalUsage: {
+            inputTokens: 100,
+            outputTokens: 55,
+            inputTokenDetails: { cacheReadTokens: 0 },
+            outputTokenDetails: { reasoningTokens: 20 },
+          },
+        },
+      ]),
+    );
+    const result = await createGenerator().generate("Build");
+    expect(result.termination).toBe("output_limit");
+    expect(result.usage).toMatchObject({
+      inputTokens: 100,
+      outputTokens: 55,
+      cachedTokens: 0,
+      reasoningTokens: 20,
+      finishReason: "length",
+    });
+  });
+
+  it("shares the model budget with retries and late user updates", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    streamTextMock
+      .mockReturnValueOnce(
+        streamParts([{ type: "error", error: new Error("failed to fetch") }]),
+      )
+      .mockReturnValueOnce(streamParts([{ type: "text-delta", text: "Done" }]));
+    const generator = createGenerator({ maxIterations: 2 });
+    const result = await generator.generate("Initial request");
+    expect(result.usage).toMatchObject({ modelCalls: 2, retries: 1 });
+    const late = await generator.generate("One more detail", undefined, true);
+    expect(late.termination).toBe("model_limit");
+    expect(late.usage).toMatchObject({ modelCalls: 2, retries: 1 });
+  });
+
+  it("stops after two repairs and never promotes diagnosis to system instructions", async () => {
+    const verifyFiles = vi.fn(async () => [
+      "Missing test.js",
+      "api_key=synthetic-secret",
+    ]);
+    streamTextMock.mockImplementation(() =>
+      streamParts([{ type: "text-delta", text: "Done" }]),
+    );
+    const result = await createGenerator({ verifyFiles }).generate("Build");
+    expect(verifyFiles).toHaveBeenCalledTimes(3);
+    expect(result.usage).toMatchObject({
+      termination: "verification_failed",
+      repairs: 2,
+      modelCalls: 3,
+      verification: "failed",
+    });
+    expect(streamTextMock.mock.calls[1][0].instructions).not.toContain(
+      "Missing test.js",
+    );
+    expect(JSON.stringify(streamTextMock.mock.calls[1][0].messages)).toContain(
+      "Missing test.js",
+    );
+  });
+
+  it("ignores verification that resolves after cancellation", async () => {
+    let finish!: (findings: string[]) => void;
+    const verifyFiles = vi.fn(
+      () =>
+        new Promise<string[]>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    streamTextMock.mockReturnValue(
+      streamParts([{ type: "text-delta", text: "Done" }]),
+    );
+    const generator = createGenerator({ verifyFiles });
+    const run = generator.generate("Build");
+    await vi.waitFor(() => expect(verifyFiles).toHaveBeenCalled());
+    generator.abort();
+    finish(["Missing test.js"]);
+    expect((await run).usage).toMatchObject({
+      termination: "cancelled",
+      repairs: 0,
+    });
+    expect(streamTextMock).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks the files written by a targeted repair", async () => {
+    const verifyFiles = vi.fn(async (files: Record<string, string>) =>
+      files["repair.js"] ? [] : ["Missing repair.js"],
+    );
+    streamTextMock
+      .mockReturnValueOnce(
+        streamParts([{ type: "text-delta", text: "Initial result" }]),
+      )
+      .mockReturnValueOnce(
+        streamParts([
+          {
+            type: "tool-call",
+            toolCallId: "repair",
+            toolName: "write_file",
+            input: { path: "repair.js", content: "const repaired = true;" },
+          },
+        ]),
+      )
+      .mockReturnValueOnce(
+        streamParts([{ type: "text-delta", text: "Updated" }]),
+      );
+    const result = await createGenerator({ verifyFiles }).generate("Build");
+    expect(result.files["repair.js"]).toBe("const repaired = true;");
+    expect(result.usage).toMatchObject({
+      termination: "model_finished",
+      repairs: 1,
+      modelCalls: 3,
+      verification: "passed",
+    });
+    expect(verifyFiles).toHaveBeenCalledTimes(2);
   });
 
   it("honors an explicit iteration budget without injecting a stop instruction", async () => {

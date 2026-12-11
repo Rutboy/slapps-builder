@@ -14,10 +14,7 @@ import {
 } from "ai";
 import { resolveBaseURL } from "./provider-config";
 import type { ApiType, ProviderConfig } from "./provider-config";
-import type {
-  OpenAILanguageModelChatOptions,
-  OpenAILanguageModelResponsesOptions,
-} from "@ai-sdk/openai";
+import type { OpenAILanguageModelResponsesOptions } from "@ai-sdk/openai";
 import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import type { GoogleLanguageModelOptions } from "@ai-sdk/google";
 
@@ -119,35 +116,78 @@ export function getProviderModel(config: ProviderConfig): LanguageModel {
 export function buildProviderOptions(
   apiType: ApiType,
   thinkingBudget: number,
-): Record<string, Record<string, unknown>> {
+  model: string,
+  outputLimit: number,
+  thinking: boolean,
+): Record<string, Record<string, unknown>> | undefined {
   switch (apiType) {
     case "anthropic":
+      if (
+        !thinking ||
+        !/^claude-(?:opus|sonnet|haiku)-4(?:-[0-5])?(?:-20\d{6})?(?:-latest)?$/.test(
+          model,
+        ) ||
+        outputLimit < 2048
+      )
+        return;
       return {
         anthropic: {
-          thinking: { type: "enabled", budgetTokens: thinkingBudget },
+          thinking: {
+            type: "enabled",
+            budgetTokens: Math.min(
+              Math.floor(outputLimit / 2),
+              Math.max(1024, thinkingBudget),
+            ),
+          },
         } satisfies AnthropicLanguageModelOptions,
       };
 
     case "openai":
       return {
         openai: {
-          reasoningSummary: "detailed",
+          store: false,
+          ...(thinking &&
+            model === "gpt-6-luna" && {
+              reasoningEffort: "low",
+              reasoningSummary: "auto",
+            }),
         } satisfies OpenAILanguageModelResponsesOptions,
       };
 
     case "google":
+      if (!thinking) return;
+      if (/^gemini-2\.5-(?:pro|flash)/.test(model)) {
+        return {
+          google: {
+            thinkingConfig: {
+              thinkingBudget: Math.max(
+                128,
+                Math.min(Math.floor(outputLimit / 2), thinkingBudget),
+              ),
+              includeThoughts: true,
+            },
+          } satisfies GoogleLanguageModelOptions,
+        };
+      }
+      if (!/^gemini-3/.test(model)) return;
       return {
         google: {
-          thinkingConfig: { thinkingLevel: "high", includeThoughts: true },
+          thinkingConfig: { thinkingLevel: "low", includeThoughts: true },
         } satisfies GoogleLanguageModelOptions,
       };
 
     case "openai-compatible":
-    default:
-      return {
-        openai: {
-          reasoningEffort: "high",
-        } satisfies OpenAILanguageModelChatOptions,
-      };
+      return;
   }
+}
+
+/** Anthropic's adapter treats maxOutputTokens as the visible token allowance
+ * and adds the configured thinking tokens to max_tokens on the wire. */
+export function providerOutputLimit(
+  outputLimit: number,
+  options: ReturnType<typeof buildProviderOptions>,
+): number {
+  const thinking = options?.anthropic?.thinking as
+    { budgetTokens: number } | undefined;
+  return outputLimit - (thinking?.budgetTokens ?? 0);
 }

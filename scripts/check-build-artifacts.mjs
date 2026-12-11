@@ -1,5 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { readRuntimeLibraryAssets } from "./runtime-library-assets.mjs";
 
 const forbiddenPackages =
   /@codesandbox[+/](?:sandpack-react|sandpack-client|nodebox)|@tauri-apps[+/]|@modelcontextprotocol[+/]/i;
@@ -8,6 +11,9 @@ const forbiddenArtifact =
 const dist =
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "dist";
 const requireMaps = process.argv.includes("--sourcemaps");
+const managed = await readRuntimeLibraryAssets(
+  pathToFileURL(resolve(dist) + sep),
+);
 
 for (const name of ["package.json", "pnpm-lock.yaml"]) {
   const contents = await readFile(name, "utf8");
@@ -53,5 +59,11 @@ if (chunks === 0 || (requireMaps && maps === 0)) {
   );
 }
 console.log(
-  "Checked " + chunks + " JavaScript chunks and " + maps + " source maps.",
+  "Checked " +
+    chunks +
+    " JavaScript chunks, " +
+    maps +
+    " source maps and " +
+    managed.size +
+    " managed library files.",
 );

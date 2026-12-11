@@ -11,11 +11,13 @@ export const BUILTIN_TOOLS = {
   }),
   read_files: tool({
     description:
-      "Read and return the full content of multiple files at once. Always prefer this over calling read_file multiple times.",
+      "Read existing files before editing. Normally send only paths. For large files, use start_line and end_line (1-based, inclusive) to read a slice of each file.",
     inputSchema: z.object({
       paths: z
         .array(z.string())
         .describe("List of file paths relative to project root"),
+      start_line: z.number().int().positive().nullish(),
+      end_line: z.number().int().positive().nullish(),
     }),
   }),
   write_file: tool({

@@ -15,6 +15,7 @@ import type {
   ProjectImportCommitResult,
   StagedProjectImport,
 } from "./project-import";
+import { projectLibraryFiles } from "../library-registry.mjs";
 
 /** Verify the staged source before writing a project or its assets. */
 export async function commitImportedProject(
@@ -90,6 +91,7 @@ export async function commitImportedProject(
       );
     const error = staticProjectError(files);
     if (error) throw new Error(error);
+    projectLibraryFiles(files);
     const materialized = await materializeStagedProjectAssets(
       stagedAssets,
       files,

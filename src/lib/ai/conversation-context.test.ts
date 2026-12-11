@@ -1,8 +1,55 @@
 import { describe, expect, it } from "vitest";
 import type { Conversation } from "../../types";
-import { messagesForConversationContinuation } from "./conversation-context";
+import {
+  compactRequestHistory,
+  messagesForConversationContinuation,
+} from "./conversation-context";
 
 describe("conversation continuation context", () => {
+  it("compacts old code with tool groups intact and preserves all user instructions", () => {
+    const messages: Conversation["messages"] = [
+      { role: "user", content: "Preserve the theme" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "write",
+            type: "function",
+            function: {
+              name: "write_file",
+              arguments: '{"path":"a.js","content":"old source"}',
+            },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "write", content: "old source" },
+      { role: "user", content: "Change only the heading" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "read",
+            type: "function",
+            function: { name: "read_files", arguments: '{"paths":["a.js"]}' },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "read", content: "fresh source" },
+    ];
+    const reduced = compactRequestHistory(messages);
+    expect(reduced.map((item) => item.role)).toEqual(
+      messages.map((item) => item.role),
+    );
+    expect(reduced.filter((item) => item.role === "user")).toEqual(
+      messages.filter((item) => item.role === "user"),
+    );
+    expect(reduced[2].tool_call_id).toBe("write");
+    expect(reduced[5].content).toBe("fresh source");
+    expect(JSON.stringify(reduced)).not.toContain("old source");
+    expect(JSON.stringify(messages)).toContain("old source");
+  });
   it("excludes persisted Design Review activity blocks from model history", () => {
     const conversation: Conversation = {
       id: "conversation-review",

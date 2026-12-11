@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { extname } from "node:path";
+import { Script } from "node:vm";
+import {
+  inspectProjectDependencies,
+  isManagedLibraryPath,
+  projectLibraryFiles,
+} from "../src/lib/library-registry.mjs";
+import { readRuntimeLibraryAssets } from "./runtime-library-assets.mjs";
 
 const builder = "http://localhost:53193";
 const maxSnapshotBytes = 12 * 1024 * 1024;
@@ -33,6 +40,7 @@ function validPath(path) {
   if (
     !path ||
     path.length > 240 ||
+    isManagedLibraryPath(path) ||
     /[\\%:?#\p{Cc}]/u.test(path) ||
     path === bridgeFile
   )
@@ -82,6 +90,33 @@ function parseSnapshot(input) {
   return snapshot;
 }
 
+function validateSnapshot(files, dependencies) {
+  const findings = new Set(
+    dependencies.invalid.map(
+      (owner) => `Unknown managed library reference in ${owner}.`,
+    ),
+  );
+  for (const { owner, path, kind, value } of dependencies.references) {
+    if (findings.size >= 5) break;
+    if (kind === "img" && /^data:image\//i.test(value)) continue;
+    if (!path) {
+      findings.add(`Non-local ${kind} reference in ${owner}.`);
+      continue;
+    }
+    const file = files.get(path);
+    if (!file) {
+      findings.add(`Missing ${kind} file ${path} referenced from ${owner}.`);
+    } else if (kind === "classic-script") {
+      try {
+        new Script(file.bytes.toString("utf8"));
+      } catch {
+        findings.add(`JavaScript syntax error in the classic script ${path}.`);
+      }
+    }
+  }
+  return [...findings].slice(0, 5).map((text) => text.slice(0, 240));
+}
+
 function errorBridge(builderOrigin, id) {
   return `(() => {
     const target = ${JSON.stringify(builderOrigin)};
@@ -93,10 +128,14 @@ function errorBridge(builderOrigin, id) {
       }, target);
     }
     addEventListener("error", event => {
+      if (!event.isTrusted) return;
       if (event instanceof ErrorEvent) report(event.message || "JavaScript error");
       else if (event.target instanceof HTMLScriptElement) report("Script failed to load");
+      else if (event.target instanceof HTMLLinkElement) report("Stylesheet or preload failed to load");
+      else if (event.target instanceof HTMLImageElement) report("Image failed to load");
     }, true);
     addEventListener("unhandledrejection", event => {
+      if (!event.isTrusted) return;
       const reason = event.reason;
       report(reason instanceof Error ? reason.message :
         typeof reason === "string" ? reason : "Unhandled promise rejection");
@@ -104,8 +143,9 @@ function errorBridge(builderOrigin, id) {
   })();`;
 }
 
-export function createStaticRuntime(builderOrigin = builder) {
+export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
   const snapshots = new Map();
+  let registryAssets;
   return createServer(async (req, res) => {
     const send = (status, body = "") => {
       res.statusCode = status;
@@ -153,6 +193,30 @@ export function createStaticRuntime(builderOrigin = builder) {
           return send(400, "Invalid viewer");
         const snapshot = parseSnapshot(input);
         if (!snapshot) return send(400, "Invalid static snapshot");
+        const dependencies = inspectProjectDependencies(input.files);
+        const findings =
+          input.verify === true ? validateSnapshot(snapshot, dependencies) : [];
+        if (dependencies.invalid.length) {
+          if (input.verify === true) {
+            res.setHeader("Content-Type", "application/json");
+            return send(422, JSON.stringify({ findings }));
+          }
+          return send(400, "Unknown managed library reference");
+        }
+        const files = projectLibraryFiles(input.files);
+        if (files.length) {
+          const resources = await (registryAssets ??= readRuntimeLibraryAssets(
+            libraryRoot,
+          ).catch(() => undefined));
+          if (!resources)
+            return send(503, "Managed library integrity check failed");
+          for (const { path } of files) {
+            snapshot.set(path, {
+              bytes: resources.get(path),
+              mime: mimeTypes[extname(path)],
+            });
+          }
+        }
         const id = randomUUID();
         const owned = Array.from(snapshots.keys()).filter(
           (key) => snapshots.get(key).viewer === input.viewer,
@@ -162,7 +226,10 @@ export function createStaticRuntime(builderOrigin = builder) {
         if (snapshots.size > 16)
           snapshots.delete(snapshots.keys().next().value);
         res.setHeader("Content-Type", "application/json");
-        return send(201, JSON.stringify({ id }));
+        return send(
+          201,
+          JSON.stringify(input.verify === true ? { id, findings } : { id }),
+        );
       } catch {
         return send(400, "Invalid static snapshot");
       }
@@ -183,7 +250,7 @@ export function createStaticRuntime(builderOrigin = builder) {
     } catch {
       return send(400, "Invalid path");
     }
-    if (path !== bridgeFile && !validPath(path))
+    if (path !== bridgeFile && !isManagedLibraryPath(path) && !validPath(path))
       return send(400, "Invalid path");
     const snapshot = snapshots.get(id)?.files;
     if (!snapshot) return send(404, "Snapshot not found");

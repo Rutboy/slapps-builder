@@ -11,7 +11,8 @@ const KIND_PATTERNS: Array<{
   {
     kind: "context_length",
     retryable: true,
-    pattern: /context_length_exceeded|context length|maximum context/i,
+    pattern:
+      /context_(?:length|window)_exceeded|context (?:length|window)|maximum context/i,
   },
   {
     kind: "auth",

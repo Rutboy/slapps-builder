@@ -1,4 +1,10 @@
 import JSZip from "jszip";
+import {
+  assertLibraryBytes,
+  getLibraryFile,
+  isManagedLibraryPath,
+  projectLibraryFiles,
+} from "../library-registry.mjs";
 import type { ProjectFiles } from "../../types";
 import {
   hasSensitiveProjectFileContent,
@@ -300,6 +306,16 @@ async function stageSourceEntries(
       incrementSkip(report, "symlink");
       continue;
     }
+    if (isManagedLibraryPath(path)) {
+      if (seen.has(path)) throw new Error(`Duplicate project path: "${path}".`);
+      seen.add(path);
+      if (getLibraryFile(path)?.bytes !== entry.size)
+        throw new Error(
+          "Unrecognized managed library file or invalid size: " + path,
+        );
+      await assertLibraryBytes(path, await entry.read());
+      continue;
+    }
     const reason = classifyProjectPath(path);
     const assetMimeType = projectAssetMimeTypeForPath(path);
     if (reason && !(reason === "binary" && assetMimeType)) {
@@ -379,6 +395,7 @@ async function stageSourceEntries(
   }
   const validation = validateProjectFiles(files);
   if (!validation.ok) throw new Error(validation.error);
+  projectLibraryFiles(files);
   const digest = await digestProjectSnapshot(files, assets);
   signal?.throwIfAborted();
   const stats = getProjectFilesStats(files);

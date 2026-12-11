@@ -1,6 +1,10 @@
 import type { ToolResultPart } from "ai";
 import type { ApiType } from "./provider";
 import type {
+  GenerationTermination,
+  GenerationUsage,
+} from "./operation-budget";
+import type {
   ProjectPermissionAuthoritySnapshot,
   ProjectPermissionSession,
 } from "../security/project-permission-broker";
@@ -126,6 +130,8 @@ export interface GenerateResult {
   text: string;
   aborted: boolean;
   maxIterationsReached: boolean;
+  termination?: GenerationTermination;
+  usage?: GenerationUsage;
 }
 
 export type GeneratorRunState =
@@ -194,6 +200,12 @@ export interface GeneratorOptions {
   model: string;
   initialFiles?: ProjectFiles;
   maxIterations?: number;
+  maxToolCalls?: number;
+  maxDurationMs?: number;
+  verifyFiles?: (
+    files: ProjectFiles,
+    signal: AbortSignal,
+  ) => Promise<readonly string[] | null>;
   stream?: boolean;
   authorizeToolCall?: (name: string) => string | void;
   projectPermissionSession?: ProjectPermissionSession;

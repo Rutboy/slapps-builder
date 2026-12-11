@@ -4,7 +4,11 @@ import { localPorts } from "./local-ports.mjs";
 import { createStaticRuntime } from "./static-runtime.mjs";
 
 const { builderPort, runtimePort } = localPorts();
-const runtime = createStaticRuntime("http://localhost:" + builderPort);
+const production = process.argv[2] === "preview";
+const runtime = createStaticRuntime(
+  "http://localhost:" + builderPort,
+  production ? new URL("../dist/", import.meta.url) : undefined,
+);
 let builder;
 let stopped = false;
 
@@ -30,7 +34,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 try {
   runtime.listen(runtimePort, "127.0.0.1");
   await once(runtime, "listening");
-  if (process.argv[2] === "preview") {
+  if (production) {
     builder = await preview({});
   } else {
     builder = await createServer({});

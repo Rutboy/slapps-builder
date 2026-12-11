@@ -51,6 +51,11 @@ import {
   removeErrorMessages,
 } from "../lib/ai/conversation-context";
 import { staticProjectError } from "../lib/static-profile";
+import { publishStaticSnapshot } from "../lib/project-runtime/static-snapshot";
+import {
+  generationStopMessages,
+  type GenerationUsage,
+} from "../lib/ai/operation-budget";
 import { buildCustomSystemPromptSection } from "../lib/ai/custom-system-prompt";
 import { appendBufferedAssistantOutput } from "../lib/utils/stream-output";
 import {
@@ -113,6 +118,7 @@ export function useGenerator({
   const [lastError, setLastError] = useState<StructuredGenerationError | null>(
     null,
   );
+  const [lastUsage, setLastUsage] = useState<GenerationUsage>();
   const [isThinkingStreaming, setIsThinkingStreaming] = useState(false);
   const activeId = useConversationStore((state) => state.activeId);
   const activeBranch = useConversationStore((state) =>
@@ -203,6 +209,7 @@ export function useGenerator({
     resolveConfig: resolveEffectiveConfig,
     setIsGenerating,
     setMessages,
+    localTitleOnly: true,
   });
 
   const clearOutputBuffers = useCallback(() => {
@@ -414,6 +421,7 @@ export function useGenerator({
       logicalRunIdRef.current = crypto.randomUUID();
       setRunState("preparing");
       setLastError(null);
+      setLastUsage(undefined);
       setIsThinkingStreaming(false);
       setIsGenerating(true);
 
@@ -579,10 +587,17 @@ export function useGenerator({
           },
           onComplete: (result) => {
             if (!isCurrentCandidate()) return;
+            setLastUsage(result.usage);
+            const incomplete =
+              result.aborted ||
+              result.maxIterationsReached ||
+              (result.termination !== undefined &&
+                result.termination !== "model_finished");
             const pending =
               useConversationStore.getState().conversations[conversationId]
                 ?.pendingUserInstructions ?? [];
             if (
+              !incomplete &&
               pending.some(
                 (item) =>
                   item.runId === logicalRunIdRef.current &&
@@ -594,18 +609,24 @@ export function useGenerator({
               return;
             }
             setIsThinkingStreaming(false);
-            setRunState(
-              result.aborted || result.maxIterationsReached
-                ? "idle"
-                : "completed",
-            );
+            setRunState(incomplete ? "idle" : "completed");
             flushOutputBuffers();
-            if (result.maxIterationsReached) {
+            if (incomplete && !result.aborted) {
+              const reason = result.termination;
               setMessages((prev) => [
                 ...prev,
                 {
                   role: "assistant",
-                  content: getT().message.toolBudgetReached,
+                  content:
+                    reason &&
+                    reason in generationStopMessages &&
+                    reason !== "model_limit"
+                      ? generationStopMessages[
+                          reason as keyof typeof generationStopMessages
+                        ] +
+                        " Your saved changes are available. Send a new request to continue."
+                      : getT().message.toolBudgetReached,
+                  isError: true,
                 },
               ]);
             }
@@ -613,6 +634,7 @@ export function useGenerator({
           },
           onError: (error) => {
             if (!isCurrentCandidate()) return;
+            setLastUsage(candidate?.getLastUsage?.());
             flushOutputBuffers();
             setIsThinkingStreaming(false);
             setLastError(classifyGenerationError(error));
@@ -637,6 +659,7 @@ export function useGenerator({
           },
         };
 
+        const verificationViewer = crypto.randomUUID();
         candidate = createOpenAIGenerator(
           config,
           generatorEvents,
@@ -644,6 +667,23 @@ export function useGenerator({
           {
             conversationId,
             userInstructions: { prepare: prepareUserInstructions },
+            verifyFiles: async (newFiles, signal) => {
+              if (!isCurrentCandidate()) return null;
+              try {
+                const { findings } = await publishStaticSnapshot(
+                  newFiles,
+                  previous.assets ?? {},
+                  verificationViewer,
+                  signal,
+                  true,
+                );
+                return isCurrentCandidate() && !signal.aborted
+                  ? (findings ?? null)
+                  : null;
+              } catch {
+                return null;
+              }
+            },
             authorizeToolCall: () =>
               isCurrentCandidate()
                 ? undefined
@@ -686,12 +726,15 @@ export function useGenerator({
         while (
           isCurrentCandidate() &&
           !result.aborted &&
-          !result.maxIterationsReached
+          !result.maxIterationsReached &&
+          (!result.termination || result.termination === "model_finished")
         ) {
           const queued = pendingUpdates();
           if (!queued.length) break;
           result = await candidate.generate(
             "Continue the current task with the queued user updates. Preserve completed work.",
+            undefined,
+            true,
           );
           const remaining = new Set(pendingUpdates().map(({ id }) => id));
           if (queued.some(({ id }) => remaining.has(id))) break;
@@ -747,7 +790,9 @@ export function useGenerator({
 
   const stop = useCallback(() => {
     flushOutputBuffers();
+    const generator = generatorRef.current;
     invalidateGenerator("user-stopped");
+    setLastUsage(generator?.getLastUsage?.());
     setRunState("aborted");
     createSnapshotForCurrentState();
   }, [flushOutputBuffers, invalidateGenerator]);
@@ -819,6 +864,7 @@ export function useGenerator({
     invalidateGenerator,
     runState,
     lastError,
+    lastUsage,
     isThinkingStreaming,
   };
 }

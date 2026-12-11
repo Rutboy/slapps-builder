@@ -32,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["scripts/**/*.mjs", "eslint.config.js"],
+    files: ["scripts/**/*.mjs", "src/lib/library-registry.mjs", "eslint.config.js"],
     ...js.configs.recommended,
     languageOptions: {
       globals: {

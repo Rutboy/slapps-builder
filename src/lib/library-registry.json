@@ -1,0 +1,139 @@
+[
+  {
+    "id": "chart.js",
+    "name": "Chart.js",
+    "version": "4.5.1",
+    "purpose": "Canvas charts",
+    "promptTerms": ["chart", "graph", "visualiz", "график", "диаграм"],
+    "license": "MIT (Chart.js and bundled @kurkle/color)",
+    "upstream": "https://www.chartjs.org/docs/latest/",
+    "api": "new Chart(canvas, { type, data, options }); chart.update(); chart.destroy();",
+    "example": "new Chart(document.querySelector('canvas'), {type:'bar',data:{labels:['A','B'],datasets:[{label:'Units',data:[2,4]}]}});",
+    "exampleMarkup": "<canvas role=\"img\" aria-label=\"Units for A and B\"></canvas>",
+    "limitations": "Canvas 2D. Use number/category scales. Date adapters, plugins and worker integration are outside the bundle.",
+    "script": {
+      "name": "chart.umd.min.js",
+      "bytes": 208522,
+      "sha256": "48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 1093,
+        "sha256": "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce"
+      },
+      {
+        "name": "LICENSE-kurkle-color.txt",
+        "bytes": 1085,
+        "sha256": "89ba0032731489153d552db918b727feb05128cf9eca20092875a9ad14147671"
+      }
+    ]
+  },
+  {
+    "id": "dayjs",
+    "name": "Day.js",
+    "version": "1.11.23",
+    "purpose": "Parsing, formatting and manipulating dates",
+    "promptTerms": ["date", "calendar", "schedule", "дата", "даты", "календар"],
+    "license": "MIT",
+    "upstream": "https://day.js.org/docs/en/installation/browser",
+    "api": "dayjs(value).format(pattern), .add(n, unit), .diff(value, unit), .isValid()",
+    "example": "document.querySelector('output').textContent = dayjs('2026-03-01').add(7, 'day').format('YYYY-MM-DD');",
+    "exampleMarkup": "<output></output>",
+    "limitations": "Core with English locale. No separate plugins, locales or timezone adapter.",
+    "script": {
+      "name": "dayjs.min.js",
+      "bytes": 7161,
+      "sha256": "0198dd0b1f760cded169c7e7ff7eaf56bc36c4c22c7c9b7c683e59437ed8700e"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 1072,
+        "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc"
+      }
+    ]
+  },
+  {
+    "id": "sortablejs",
+    "name": "SortableJS",
+    "version": "1.15.6",
+    "purpose": "Pointer and touch reordering of lists",
+    "promptTerms": [
+      "kanban",
+      "sortable",
+      "drag",
+      "reorder",
+      "канбан",
+      "перетаски"
+    ],
+    "license": "MIT",
+    "upstream": "https://github.com/SortableJS/Sortable/tree/1.15.6",
+    "api": "Sortable.create(element, { group, animation, onEnd }); instance.destroy()",
+    "example": "Sortable.create(document.querySelector('ul'), {animation:120,onEnd(event){ console.log(event.oldIndex, event.newIndex); }});",
+    "exampleMarkup": "<ul><li>Aster</li><li>Birch</li></ul>",
+    "limitations": "Keep keyboard-accessible move controls and update application state in onEnd. Keep state in memory.",
+    "script": {
+      "name": "Sortable.min.js",
+      "bytes": 45092,
+      "sha256": "6d0a831fc19b4bae851797ad3393157e861afb7862459c11226359b27e2c4337"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 1106,
+        "sha256": "e94dfc31e800d169257569db270457c9f028440c9ccae41e7eb78b2db18f1298"
+      }
+    ]
+  },
+  {
+    "id": "papaparse",
+    "name": "Papa Parse",
+    "version": "5.5.3",
+    "purpose": "Local CSV parsing and serialization",
+    "promptTerms": ["csv"],
+    "license": "MIT",
+    "upstream": "https://www.papaparse.com/docs",
+    "api": "Papa.parse(text, options) or Papa.parse(file, {complete}); Papa.unparse(rows, options)",
+    "example": "const {data,errors}=Papa.parse('name,amount\\nAster,12', {header:true,skipEmptyLines:true,worker:false}); document.querySelector('output').textContent = JSON.stringify({data,errors});",
+    "exampleMarkup": "<output></output>",
+    "limitations": "Use local File objects or strings. Keep worker and download disabled. Render values as text. Use escapeFormulae for spreadsheet export.",
+    "script": {
+      "name": "papaparse.min.js",
+      "bytes": 19419,
+      "sha256": "3553fb8bdf5b8004ce5531e6827e81c8b34e7b3992677967754544064e97b016"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 1079,
+        "sha256": "99aa68e4b42758b09828a46515f70369e5463458ab7a990189f641af2b8d9b4e"
+      }
+    ]
+  },
+  {
+    "id": "lucide",
+    "name": "Lucide",
+    "version": "1.33.0",
+    "purpose": "Inline SVG icons",
+    "promptTerms": ["icon", "иконк"],
+    "license": "ISC and MIT (Feather-derived icons)",
+    "upstream": "https://lucide.dev/guide/lucide",
+    "api": "lucide.createIcons() replaces elements with data-lucide attributes.",
+    "example": "lucide.createIcons();",
+    "exampleMarkup": "<button type=\"button\"><i data-lucide=\"check\" aria-hidden=\"true\"></i> Confirm</button>",
+    "limitations": "The global bundle includes all icons. Give icon-only buttons accessible names.",
+    "script": {
+      "name": "lucide.min.js",
+      "bytes": 419264,
+      "sha256": "7ff662ef4e9e6ba0c815c614a433be23b48f32fc209be83ecb226fc18367c851"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 3208,
+        "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+      }
+    ]
+  }
+]

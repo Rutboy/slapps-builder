@@ -250,7 +250,7 @@ describe("useGenerator optimistic request lifecycle", () => {
     ).toEqual([]);
   });
 
-  it("starts one smart-title call from the first submitted request", async () => {
+  it("derives the project title locally from the first request", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
     hydrate.mockImplementationOnce(async (messages) => {
@@ -267,21 +267,10 @@ describe("useGenerator optimistic request lifecycle", () => {
       await Promise.resolve();
     });
 
-    await vi.waitFor(() => expect(generateSmartTitle).toHaveBeenCalledOnce());
-    expect(generateSmartTitle).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          role: "user",
-          content: "Build the analytics dashboard",
-        }),
-      ],
-      expect.objectContaining({ model: expect.any(String) }),
-      undefined,
-    );
     await vi.waitFor(() =>
       expect(
         useConversationStore.getState().conversations[conversationId].title,
-      ).toBe("First request title"),
+      ).toBe("Build the analytics dashboard"),
     );
 
     await act(async () => {
@@ -290,22 +279,16 @@ describe("useGenerator optimistic request lifecycle", () => {
       await hook.result.current.generate("Add a revenue chart");
     });
 
-    expect(generateSmartTitle).toHaveBeenCalledOnce();
+    expect(generateSmartTitle).not.toHaveBeenCalled();
   });
 
-  it("does not apply a late smart title after withdrawing the first request", async () => {
+  it("resets the local title after withdrawing the first request", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
     hydrate.mockImplementationOnce(async (messages) => {
       await preparation.promise;
       return messages;
     });
-    let resolveTitle!: (title: string) => void;
-    generateSmartTitle.mockReturnValueOnce(
-      new Promise<string>((resolve) => {
-        resolveTitle = resolve;
-      }),
-    );
     const hook = renderGenerator();
     let generation!: Promise<void>;
 
@@ -313,15 +296,14 @@ describe("useGenerator optimistic request lifecycle", () => {
       generation = hook.result.current.generate("Temporary request");
       await Promise.resolve();
     });
-    await vi.waitFor(() => expect(generateSmartTitle).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(
+        useConversationStore.getState().conversations[conversationId].title,
+      ).toBe("Temporary request"),
+    );
     act(() => {
       hook.result.current.withdrawLastUserMessage();
     });
-    await act(async () => {
-      resolveTitle("Late title");
-      await Promise.resolve();
-    });
-
     expect(
       useConversationStore.getState().conversations[conversationId].title,
     ).toBe(DEFAULT_TITLE);
@@ -342,21 +324,11 @@ describe("useGenerator optimistic request lifecycle", () => {
       await hook.result.current.generate("Follow-up chart request");
     });
 
-    await vi.waitFor(() => expect(generateSmartTitle).toHaveBeenCalledOnce());
-    expect(generateSmartTitle).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          role: "user",
-          content: "Original dashboard request",
-        }),
-      ],
-      expect.objectContaining({ model: expect.any(String) }),
-      undefined,
-    );
+    expect(generateSmartTitle).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(
         useConversationStore.getState().conversations[conversationId].title,
-      ).toBe("First request title"),
+      ).toBe("Original dashboard request"),
     );
   });
   it("accepts supplements during preparation and retains them cancelled after Stop", async () => {

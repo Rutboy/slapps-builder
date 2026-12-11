@@ -1,6 +1,7 @@
 import type { ProjectFiles, FileChange } from "../ai/generator-types";
 import type { HostToolProjectPermissionResolution } from "../ai/host-tool-catalog";
 import { truncate } from "../utils/truncate";
+import { isManagedLibraryPath } from "../library-registry.mjs";
 import { renamePathInProject, basename } from "./file-refs";
 import {
   hasUnsafeProjectPathCharacters,
@@ -156,6 +157,12 @@ function rejectProtectedGenericPath(path: string): FsToolResult | null {
 }
 
 function rejectProtectedGenericMutationPath(path: string): FsToolResult | null {
+  if (isManagedLibraryPath(path)) {
+    return {
+      result: "Error: vendor is reserved for managed libraries.",
+      changes: [],
+    };
+  }
   const protectedPath = rejectProtectedGenericPath(path);
   if (protectedPath) return protectedPath;
   if (path.toLowerCase() === "design-project.json") {
@@ -218,6 +225,7 @@ export function fsListFiles(files: ProjectFiles): FsToolResult {
 export function fsReadFiles(
   paths: string[],
   files: ProjectFiles,
+  range?: { start?: number; end?: number },
 ): FsToolResult {
   const checked = normalizePathList(paths);
   if (!checked.ok) return { result: `Error: ${checked.error}`, changes: [] };
@@ -227,20 +235,42 @@ export function fsReadFiles(
       changes: [],
     };
   }
+  const hasRange = range?.start !== undefined || range?.end !== undefined;
+  const start = range?.start ?? 1;
+  const end = Math.min(range?.end ?? start + 199, start + 999);
+  if (hasRange && (start < 1 || end < start)) {
+    return {
+      result: "Error: end_line must be at least start_line.",
+      changes: [],
+    };
+  }
+  let found = false;
   const out = checked.paths
     .map((path) => {
       const protectedPath = rejectProtectedGenericPath(path);
       if (protectedPath) {
         return `=== ${path} ===\n${protectedPath.result}`;
       }
-      if (!(path in files)) {
+      if (!Object.hasOwn(files, path)) {
         return `=== ${path} ===\nError: file not found`;
       }
-      return `=== ${path} ===\n${redactProjectFileSecrets(files[path])}`;
+      found = true;
+      const text = redactProjectFileSecrets(files[path]);
+      if (!hasRange) return `=== ${path} ===\n${text}`;
+      const lines = text.split("\n");
+      return (
+        `=== ${path} (lines ${start}–${Math.min(end, lines.length)} of ${lines.length}) ===\n` +
+        lines.slice(start - 1, end).join("\n")
+      );
     })
     .join("\n\n");
   const truncated = truncateToolOutput(out);
-  return { result: truncated.output, changes: [] };
+  return {
+    result: found
+      ? truncated.output
+      : "Error: none of the requested files can be read.\n" + truncated.output,
+    changes: [],
+  };
 }
 
 export function fsWriteFile(
@@ -542,7 +572,10 @@ export async function dispatchFsTool(
     case "list_files":
       return fsListFiles(files);
     case "read_files":
-      return fsReadFiles(args.paths, files);
+      return fsReadFiles(args.paths, files, {
+        start: args.start_line ?? undefined,
+        end: args.end_line ?? undefined,
+      });
     case "write_file":
       return fsWriteFile(args.path, args.content, files);
     case "patch_file": {
