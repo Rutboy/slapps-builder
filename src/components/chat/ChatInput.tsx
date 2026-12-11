@@ -30,6 +30,8 @@ const FILE_ACCEPT =
 
 interface ChatInputProps {
   variant?: "chat" | "create";
+  compact?: boolean;
+  onConfigureModel?: () => void;
   toolbarAction?: ReactNode;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   input: string;
@@ -53,6 +55,8 @@ interface ChatInputProps {
 
 export function ChatInput({
   variant = "chat",
+  compact,
+  onConfigureModel,
   toolbarAction,
   inputRef,
   input,
@@ -75,6 +79,11 @@ export function ChatInput({
     (state) => state.system.imageCompressionEnabled,
   );
   const creating = variant === "create";
+  const prompt = isGenerating
+    ? t.chat.instructions.placeholder
+    : creating
+      ? t.product.promptPlaceholder
+      : t.chat.placeholder;
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const {
@@ -281,7 +290,7 @@ export function ChatInput({
     <div
       className={cn(
         "shrink-0 transition-colors",
-        !creating && "bg-card p-3",
+        !creating && "border-t border-border/60 bg-muted/40 p-3",
         isDragOver &&
           "rounded-lg bg-primary/5 ring-2 ring-primary/50 ring-inset",
       )}
@@ -367,25 +376,21 @@ export function ChatInput({
             <Textarea
               ref={textareaRef}
               data-prompt-input
-              aria-label={creating ? t.product.promptLabel : t.chat.placeholder}
+              aria-label={creating ? t.product.promptLabel : prompt}
               value={input}
               onChange={(e) => {
                 onChange(e.target.value);
               }}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              placeholder={
-                isGenerating
-                  ? t.chat.instructions.placeholder
-                  : creating
-                    ? t.product.promptPlaceholder
-                    : t.chat.placeholder
-              }
-              rows={creating ? 3 : 2}
+              placeholder={prompt}
+              rows={creating && !compact ? 3 : 2}
               disabled={isQuestionnairePending || isSubmitting}
               className={cn(
                 "min-h-0 field-sizing-fixed resize-none overflow-y-auto border-0 bg-transparent text-base shadow-none focus-visible:border-0 focus-visible:ring-0",
-                creating ? "min-h-24 px-4 py-4" : "px-3 py-2 sm:text-sm",
+                creating
+                  ? cn("px-4 py-3", compact ? "min-h-16" : "min-h-24")
+                  : "px-3 py-2 sm:text-sm",
               )}
               style={{ maxHeight: 200 }}
             />
@@ -402,6 +407,7 @@ export function ChatInput({
               isSubmitting={isSubmitting}
               hasContent={projectSupportsGeneration && Boolean(hasContent)}
               leadingAction={toolbarAction}
+              onConfigureModel={onConfigureModel}
               submitLabel={creating ? t.product.create : undefined}
               compactSubmitLabel={creating ? t.product.createShort : undefined}
               onStop={onStop}

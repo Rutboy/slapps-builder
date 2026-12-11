@@ -18,6 +18,7 @@ interface AppLayoutProps {
 export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
   const { product: labels } = useT();
   const [panel, setPanel] = useState<"chat" | "workspace">("chat");
+  const [workspaceOpened, setWorkspaceOpened] = useState(false);
   if (layout === "mobile") {
     return (
       <div
@@ -25,7 +26,7 @@ export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
         data-testid="mobile-layout"
       >
         <nav
-          className="grid shrink-0 grid-cols-2 gap-1 border-b bg-card px-3 py-1.5"
+          className="grid shrink-0 grid-cols-2 gap-1 border-b bg-card px-3 py-0.5"
           aria-label={labels.workspace}
         >
           <Button
@@ -34,6 +35,7 @@ export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
             variant={panel === "chat" ? "secondary" : "ghost"}
             aria-pressed={panel === "chat"}
             aria-controls="mobile-chat"
+            className="min-h-11"
             onClick={() => setPanel("chat")}
           >
             <MessagesSquare aria-hidden="true" />
@@ -45,7 +47,11 @@ export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
             variant={panel === "workspace" ? "secondary" : "ghost"}
             aria-pressed={panel === "workspace"}
             aria-controls="mobile-workspace"
-            onClick={() => setPanel("workspace")}
+            className="min-h-11"
+            onClick={() => {
+              setWorkspaceOpened(true);
+              setPanel("workspace");
+            }}
           >
             <PanelsTopLeft aria-hidden="true" />
             {labels.workspace}
@@ -61,9 +67,10 @@ export function AppLayout({ layout, chat, workspace }: AppLayoutProps) {
         <section
           id="mobile-workspace"
           hidden={panel !== "workspace"}
+          inert={panel !== "workspace"}
           className="min-h-0 flex-1"
         >
-          {panel === "workspace" && workspace}
+          {workspaceOpened && workspace}
         </section>
       </div>
     );

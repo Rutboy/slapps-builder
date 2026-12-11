@@ -482,7 +482,7 @@ test("the existing agent reads manual edits, patches the same files, and creates
   });
   await mode(page, "Preview").click();
   await page
-    .getByPlaceholder("Describe the app you want...")
+    .getByPlaceholder("Describe a change…")
     .fill("Update the heading only");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Mock edit complete.")).toBeVisible({
@@ -645,7 +645,10 @@ test("opens the static workspace at a mobile browser width", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBuilder(page);
-  await page.getByRole("button", { name: "Mobile", exact: true }).click();
+  await page.getByRole("button", { name: "Preview screen size" }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Mobile", exact: true })
+    .click();
   await preview(page).getByRole("button", { name: "Count: 0" }).click();
   await expect(
     preview(page).getByRole("button", { name: "Count: 1" }),

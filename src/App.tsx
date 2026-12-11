@@ -9,11 +9,9 @@ import {
 import { useResolvedLocale, useT } from "./i18n";
 import { AppHome } from "./components/AppHome";
 import { ChatInterface } from "./components/ChatInterface";
-import {
-  ProjectSourceDownload,
-  downloadProjectAsZip,
-} from "./components/code-viewer/ProjectSourceDownload";
+import { downloadProjectAsZip } from "./components/code-viewer/ProjectSourceDownload";
 import { AttachmentIntakeProvider } from "./components/chat/chat-input/AttachmentIntakeContext";
+import { releaseStoredAttachments } from "./components/chat/chat-input/useAttachmentIntake";
 import { CommandPalette } from "./components/command-palette/CommandPalette";
 import { useAppLayout } from "./hooks/useAppLayout";
 import { useAppState } from "./hooks/useAppState";
@@ -72,7 +70,22 @@ export default function App() {
   const [editorView, setEditorView] = useState<ViewMode>("preview");
   const [importOpen, setImportOpen] = useState(false);
   const [focusPrompt, setFocusPrompt] = useState(0);
+  const [homePrompt, setHomePrompt] = useState("");
+  const [homeAttachments, setHomeAttachments] = useState<Attachment[]>([]);
+  const ownedHomeAttachments = useRef<Attachment[]>([]);
   const lastSurface = useRef(surface);
+
+  const changeHomeAttachments = (attachments: Attachment[]) => {
+    ownedHomeAttachments.current = attachments;
+    setHomeAttachments(attachments);
+  };
+
+  useEffect(
+    () => () => {
+      void releaseStoredAttachments(ownedHomeAttachments.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -151,16 +164,19 @@ export default function App() {
     setSurface(next);
   };
 
-  const createProject = (prompt: string, attachments: Attachment[]) => {
+  const createProject = () => {
     if (!hasConfiguredModelRuntime) {
       openSettings();
-      return false;
+      return;
     }
+    const prompt = homePrompt.trim();
+    if (!prompt && !homeAttachments.length) return;
     useConversationStore.getState().createConversation();
     setEditorView("preview");
     setSurface("editor");
-    void generate(prompt, attachments);
-    return true;
+    void generate(prompt, homeAttachments);
+    setHomePrompt("");
+    changeHomeAttachments([]);
   };
 
   const createBlank = () => {
@@ -303,12 +319,10 @@ export default function App() {
               />
             </Suspense>
           }
-          sourceAction={
-            <ProjectSourceDownload
-              isGenerating={isGenerating}
-              disabled={!Object.keys(files).length}
-              onDownloadSource={() => downloadProjectAsZip(files, assets)}
-            />
+          onDownloadSource={
+            Object.keys(files).length
+              ? () => downloadProjectAsZip(files, assets)
+              : undefined
           }
           onOpenLibrary={openLibrary}
           onOpenPrompt={openPrompt}
@@ -341,6 +355,10 @@ export default function App() {
         <AppHome
           hasConfiguredModel={hasConfiguredModelRuntime}
           focusPrompt={focusPrompt}
+          input={homePrompt}
+          onChange={setHomePrompt}
+          attachments={homeAttachments}
+          onAttachmentsChange={changeHomeAttachments}
           onCreate={createProject}
           onBlank={createBlank}
           onImport={openImport}

@@ -80,7 +80,7 @@ const PermissionRequestDialog = lazy(() =>
 interface ChatInterfaceProps {
   layout: AppLayoutMode;
   workspace?: ReactNode;
-  sourceAction?: ReactNode;
+  onDownloadSource?: () => Promise<void>;
   onOpenLibrary: () => void;
   onOpenPrompt: () => void;
   onLaunch?: () => void;
@@ -147,7 +147,7 @@ async function restoreAvailableAttachments(
 export function ChatInterface({
   layout,
   workspace,
-  sourceAction,
+  onDownloadSource,
   onOpenLibrary,
   onOpenPrompt,
   onLaunch,
@@ -713,7 +713,7 @@ export function ChatInterface({
   const chat = (
     <section
       aria-label={t.product.chat}
-      className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card"
+      className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-muted/40"
     >
       <ScrollArea
         viewportRef={messagesViewportRef}
@@ -737,6 +737,20 @@ export function ChatInterface({
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               {t.product.chatHelp}
             </p>
+            <button
+              type="button"
+              className="mt-3 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
+              onClick={() => {
+                setInput(
+                  input.trim()
+                    ? input.trimEnd() + "\n\n" + t.product.editExample
+                    : t.product.editExample,
+                );
+                inputRef.current?.focus();
+              }}
+            >
+              {t.product.editExample}
+            </button>
           </div>
         )}
 
@@ -860,9 +874,10 @@ export function ChatInterface({
       >
         <ChatHeader
           isGenerating={isGenerating}
+          compact={layout === "mobile"}
           onOpenSettings={onOpenSettings}
           onOpenLibrary={onOpenLibrary}
-          sourceAction={sourceAction}
+          onDownloadSource={onDownloadSource}
           onLaunch={onLaunch}
           onOpenPermissionActivity={() => setShowPermissionActivity(true)}
           onOpenSnapshotHistory={() => setShowSnapshotHistory(true)}

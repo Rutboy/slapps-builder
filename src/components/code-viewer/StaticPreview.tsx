@@ -106,20 +106,24 @@ function StaticFrame({
   );
 }
 
+export function projectUsesStorage(files: ProjectFiles) {
+  return inspectProjectDependencies(files).libraries.some(
+    ({ id }) => id === "slapps-sdk",
+  );
+}
+
 export function StaticPreview({
   app,
   files,
   assets,
   revision,
   onReload,
-  showData = false,
 }: {
   app: string;
   files: ProjectFiles;
   assets: ProjectAssets;
   revision: number;
   onReload: () => void;
-  showData?: boolean;
 }) {
   const unsupported = staticProjectError(files);
   const { storage: labels } = useT();
@@ -144,9 +148,7 @@ export function StaticPreview({
     },
     [],
   );
-  const usesStorage = inspectProjectDependencies(files).libraries.some(
-    ({ id }) => id === "slapps-sdk",
-  );
+  const usesStorage = projectUsesStorage(files);
 
   useEffect(() => {
     if (unsupported) return;
@@ -216,37 +218,34 @@ export function StaticPreview({
     current && control?.id === current.published.id ? control : undefined;
   return (
     <>
-      {(usesStorage || showData) && (
+      {usesStorage && (
         <StorageControls
           session={readyControl}
-          usesStorage={usesStorage}
           onCleared={onReload}
           diagnostics={
-            usesStorage && (
-              <details className="mt-2 border-t pt-2">
-                <summary className="w-fit cursor-pointer">
-                  {labels.diagnostics}
-                </summary>
-                <label className="mt-2 flex flex-wrap items-center gap-2">
-                  {labels.profile}
-                  <select
-                    className="rounded-md border bg-background px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring"
-                    value={profile}
-                    onChange={(event) => {
-                      const next = event.target.value === "B" ? "B" : "A";
-                      sessionStorage.setItem("slapps-test-profile", next);
-                      setProfile(next);
-                    }}
-                  >
-                    <option value="A">{labels.profileA}</option>
-                    <option value="B">{labels.profileB}</option>
-                  </select>
-                </label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {labels.profileHelp}
-                </p>
-              </details>
-            )
+            <details className="mt-2 border-t pt-2">
+              <summary className="w-fit cursor-pointer">
+                {labels.diagnostics}
+              </summary>
+              <label className="mt-2 flex flex-wrap items-center gap-2">
+                {labels.profile}
+                <select
+                  className="rounded-md border bg-background px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring"
+                  value={profile}
+                  onChange={(event) => {
+                    const next = event.target.value === "B" ? "B" : "A";
+                    sessionStorage.setItem("slapps-test-profile", next);
+                    setProfile(next);
+                  }}
+                >
+                  <option value="A">{labels.profileA}</option>
+                  <option value="B">{labels.profileB}</option>
+                </select>
+              </label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {labels.profileHelp}
+              </p>
+            </details>
           }
         />
       )}

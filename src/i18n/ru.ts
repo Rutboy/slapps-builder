@@ -2,6 +2,11 @@ import type { Translations } from "./index";
 
 export const ru: Translations = {
   product: {
+    moreActions: "Ещё",
+    runShort: "Запуск",
+    savedShort: "Сохранено",
+    appendExample: "Добавить пример к черновику",
+    editExample: "Добавь экспорт в CSV",
     navigation: "Навигация конструктора",
     title: "Что создадим?",
     subtitle: "Превратите идею в приложение, которым будете пользоваться.",
@@ -107,13 +112,15 @@ export const ru: Translations = {
       hint: "Ключ API хранится в локальных настройках браузера",
     },
     apiType: {
-      label: "Провайдер API",
-      hint: "Выберите провайдера модели",
+      label: "Провайдер",
+      hint: "Выберите сервис, через который вы подключаете модель.",
     },
     apiBaseUrl: {
       label: "Базовый URL API",
-      hint: "Адрес API провайдера или локальной модели",
-      preview: "Адрес запроса",
+      hint: "Укажите адрес API вашего провайдера.",
+      compatibleHint:
+        "Укажите адрес локального сервера моделей или сервиса с OpenAI-совместимым API.",
+      preview: "Подробности запроса",
     },
     model: {
       label: "Название модели",
@@ -297,7 +304,7 @@ export const ru: Translations = {
     },
   },
   chat: {
-    placeholder: "Опишите, что нужно сделать…",
+    placeholder: "Что изменить в приложении?",
     instructions: {
       placeholder: "Добавьте уточнение к текущей задаче…",
       queued: "Ожидает отправки",

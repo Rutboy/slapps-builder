@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useT } from "../../i18n";
 import {
@@ -24,17 +24,20 @@ export function ProjectDownloadMenu({
   versions,
   onSource,
   align = "end",
+  children,
 }: {
   trigger: ReactElement;
   versions: ProjectDownloadVersion[];
   onSource: (id: string) => void;
   align?: "start" | "end";
+  children?: ReactNode;
 }) {
   const t = useT().projectDownload;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align={align}>
+        {children}
         {versions.length > 1 ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>

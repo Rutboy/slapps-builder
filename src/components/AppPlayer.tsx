@@ -1,7 +1,15 @@
 import { useEffect, useRef } from "react";
-import { ArrowLeft, Pencil, RotateCw } from "lucide-react";
+import { ArrowLeft, Ellipsis, Pencil, RotateCw } from "lucide-react";
 import { Button } from "./ui/button";
-import { StaticPreview } from "./code-viewer/StaticPreview";
+import { projectUsesStorage, StaticPreview } from "./code-viewer/StaticPreview";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { useT } from "../i18n";
 import type { ProjectAssets, ProjectFiles } from "../types";
 
@@ -58,15 +66,40 @@ export function AppPlayer({
         >
           {title}
         </h1>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={t.product.restart}
-          title={t.product.restart}
-          onClick={onRestart}
-        >
-          <RotateCw aria-hidden="true" />
-        </Button>
+        {projectUsesStorage(files) ? (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t.product.restart}
+            title={t.product.restart}
+            onClick={onRestart}
+          >
+            <RotateCw aria-hidden="true" />
+          </Button>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={t.product.moreActions}
+                title={t.product.moreActions}
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel className="max-w-60 font-normal text-muted-foreground">
+                {t.storage.noStorage}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onRestart}>
+                <RotateCw aria-hidden="true" />
+                {t.product.restart}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -83,7 +116,6 @@ export function AppPlayer({
         assets={assets}
         revision={revision}
         onReload={onRestart}
-        showData
       />
     </main>
   );

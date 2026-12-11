@@ -8,12 +8,10 @@ import { Button } from "../ui/button";
 
 export function StorageControls({
   session,
-  usesStorage,
   onCleared,
   diagnostics,
 }: {
   session?: { id: string; controls: Controls };
-  usesStorage: boolean;
   onCleared: () => void;
   diagnostics?: ReactNode;
 }) {
@@ -30,7 +28,7 @@ export function StorageControls({
       </summary>
       <div className="max-h-[45dvh] overflow-y-auto px-3 pb-3">
         <p className="max-w-prose text-sm text-muted-foreground">
-          {usesStorage ? labels.persistent : labels.noStorage}
+          {labels.persistent}
         </p>
         {session ? (
           <StorageActions
@@ -39,11 +37,9 @@ export function StorageControls({
             onCleared={onCleared}
           />
         ) : (
-          usesStorage && (
-            <p role="status" className="mt-2 text-xs text-muted-foreground">
-              {labels.notConnected}
-            </p>
-          )
+          <p role="status" className="mt-2 text-xs text-muted-foreground">
+            {labels.notConnected}
+          </p>
         )}
         {diagnostics}
       </div>

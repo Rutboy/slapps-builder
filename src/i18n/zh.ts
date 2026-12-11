@@ -1,5 +1,10 @@
 export const zh = {
   product: {
+    moreActions: "更多操作",
+    runShort: "运行",
+    savedShort: "已保存",
+    appendExample: "将示例添加到草稿",
+    editExample: "添加 CSV 导出功能",
     navigation: "构建器导航",
     title: "你想创建什么？",
     subtitle: "把想法变成真正用得上的应用。",
@@ -96,13 +101,14 @@ export const zh = {
       hint: "你的 API 密钥，将保存在浏览器本地设置中",
     },
     apiType: {
-      label: "API 类型",
-      hint: "选择 API 服务商类型，不同类型使用不同的请求协议",
+      label: "服务提供商",
+      hint: "选择用于访问模型的服务。",
     },
     apiBaseUrl: {
       label: "API 基础 URL",
-      hint: "API 基础地址",
-      preview: "预览",
+      hint: "输入服务提供商给出的 API 地址。",
+      compatibleHint: "输入本地模型服务器或 OpenAI 兼容服务的地址。",
+      preview: "请求详情",
     },
     model: {
       label: "模型名称",
@@ -276,7 +282,7 @@ export const zh = {
     },
   },
   chat: {
-    placeholder: "一句话描述你想要的应用...",
+    placeholder: "你想修改什么？",
     instructions: {
       placeholder: "补充新的要求，当前任务会继续进行…",
       queued: "等待送达",

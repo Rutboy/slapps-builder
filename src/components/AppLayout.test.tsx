@@ -112,7 +112,7 @@ describe("AppLayout", () => {
     );
   });
 
-  it("switches between mobile surfaces and keeps the chat mounted", async () => {
+  it("keeps both mobile panels mounted after the workspace first opens", async () => {
     useSettingsStore.setState((s) => ({
       system: { ...s.system, language: "en" },
     }));
@@ -125,9 +125,15 @@ describe("AppLayout", () => {
     expect(screen.queryByTestId("workspace-content")).not.toBeInTheDocument();
     expect(screen.queryByTestId("panel-group")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "App workspace" }));
-    expect(screen.getByTestId("workspace-content")).toBeVisible();
+    const openedWorkspace = screen.getByTestId("workspace-content");
+    expect(openedWorkspace).toBeVisible();
     expect(screen.getByTestId("chat-content")).not.toBeVisible();
     await user.click(screen.getByRole("button", { name: "AI chat" }));
     expect(screen.getByTestId("chat-content")).toBeVisible();
+    expect(openedWorkspace).not.toBeVisible();
+    expect(openedWorkspace.parentElement).toHaveAttribute("inert");
+    await user.click(screen.getByRole("button", { name: "App workspace" }));
+    expect(screen.getByTestId("workspace-content")).toBe(openedWorkspace);
+    expect(openedWorkspace).toBeVisible();
   });
 });

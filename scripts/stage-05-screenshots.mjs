@@ -159,7 +159,9 @@ try {
     await route.abort().catch(() => {});
   });
   await page
-    .getByPlaceholder("Describe the app you want...")
+    .getByPlaceholder(
+      before ? "Describe the app you want..." : "Describe a change…",
+    )
     .fill("Add a simple weekly review.");
   await button("Send").click();
   await expect(button("Stop")).toBeVisible();

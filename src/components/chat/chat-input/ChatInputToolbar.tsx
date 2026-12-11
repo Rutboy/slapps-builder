@@ -1,4 +1,5 @@
 import {
+  Cpu,
   FileText,
   FolderUp,
   Image,
@@ -27,6 +28,7 @@ interface ChatInputToolbarProps {
   onPickFile: () => void;
   onUploadProject?: () => void;
   leadingAction?: ReactNode;
+  onConfigureModel?: () => void;
   submitLabel?: string;
   compactSubmitLabel?: string;
   isGenerating: boolean;
@@ -45,6 +47,7 @@ export function ChatInputToolbar({
   isSubmitting = false,
   hasContent,
   leadingAction,
+  onConfigureModel,
   submitLabel,
   compactSubmitLabel,
   onStop,
@@ -110,12 +113,23 @@ export function ChatInputToolbar({
             <Square size={12} className="size-3" fill="currentColor" />
           </TooltipIconButton>
         )}
-        {submitLabel ? (
+        {onConfigureModel ? (
+          <Button
+            type="button"
+            size="sm"
+            className="max-sm:min-h-11"
+            onClick={onConfigureModel}
+          >
+            <Cpu aria-hidden="true" />
+            {t.product.configureModel}
+          </Button>
+        ) : submitLabel ? (
           <Button
             size="sm"
             type="submit"
             aria-label={submitLabel}
             disabled={!canSend}
+            className="max-sm:min-h-11"
           >
             {compactSubmitLabel ? (
               <>

@@ -81,9 +81,7 @@ test("reopens history with null tool arguments and continues rendering messages"
   await expect(
     page.getByText("Error: failed to parse arguments", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByPlaceholder("Describe the app you want..."),
-  ).toBeEditable();
+  await expect(page.getByPlaceholder("Describe a change…")).toBeEditable();
   const before = await page.evaluate(async () => {
     const url = "/src/store/conversation.ts";
     const { useConversationStore: store } = await import(url);

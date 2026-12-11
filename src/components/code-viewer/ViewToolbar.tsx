@@ -15,6 +15,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export type ViewMode = "preview" | "code";
 export type DeviceSize = PreviewView;
@@ -69,9 +78,11 @@ function ToolbarIconButton({
 export function PreviewDeviceSelector({
   value,
   onChange,
+  onReload,
 }: {
   value: DeviceSize;
   onChange: (size: DeviceSize) => void;
+  onReload?: () => void;
 }) {
   const t = useT();
   const options = [
@@ -79,24 +90,62 @@ export function PreviewDeviceSelector({
     { value: "tablet", icon: Tablet },
     { value: "mobile", icon: Smartphone },
   ] as const;
+  const CurrentDevice =
+    options.find((option) => option.value === value)?.icon ?? Monitor;
   return (
-    <div
-      role="group"
-      aria-label={t.toolbar.deviceSize}
-      className="inline-flex shrink-0 items-center gap-1 rounded-lg border bg-background/60 p-0.5"
-    >
-      {options.map((option) => (
-        <ToolbarIconButton
-          key={option.value}
-          selected={value === option.value}
-          onClick={() => onChange(option.value)}
-          label={t.toolbar[option.value]}
-          className={option.value}
-        >
-          <option.icon size={16} />
-        </ToolbarIconButton>
-      ))}
-    </div>
+    <>
+      <div
+        role="group"
+        aria-label={t.toolbar.deviceSize}
+        className="hidden shrink-0 items-center gap-1 rounded-lg border bg-background/60 p-0.5 sm:inline-flex"
+      >
+        {options.map((option) => (
+          <ToolbarIconButton
+            key={option.value}
+            selected={value === option.value}
+            onClick={() => onChange(option.value)}
+            label={t.toolbar[option.value]}
+            className={option.value}
+          >
+            <option.icon size={16} />
+          </ToolbarIconButton>
+        ))}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label={t.toolbar.deviceSize}
+            className="size-11 shadow-none sm:hidden"
+          >
+            <CurrentDevice aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup
+            value={value}
+            onValueChange={(next) => onChange(next as DeviceSize)}
+          >
+            {options.map((option) => (
+              <DropdownMenuRadioItem key={option.value} value={option.value}>
+                <option.icon aria-hidden="true" />
+                {t.toolbar[option.value]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          {onReload && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onReload}>
+                <RefreshCw aria-hidden="true" />
+                {t.toolbar.reloadPreview}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
@@ -112,7 +161,7 @@ export function ViewToolbar({
   return (
     <div
       data-testid="view-toolbar"
-      className="z-10 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-2.5 py-1.5 sm:px-4"
+      className="z-10 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-card px-2 py-0.5 sm:gap-2 sm:px-4 sm:py-1.5"
     >
       <div className="flex items-center gap-1 p-0.5 rounded-lg border">
         {previewEnabled && (
@@ -121,7 +170,7 @@ export function ViewToolbar({
             size="sm"
             aria-pressed={viewMode === "preview"}
             onClick={() => onViewModeChange("preview")}
-            className="gap-2"
+            className="gap-2 max-sm:min-h-11"
           >
             <Eye size={16} />
             {t.toolbar.preview}
@@ -132,7 +181,7 @@ export function ViewToolbar({
           size="sm"
           aria-pressed={viewMode === "code"}
           onClick={() => onViewModeChange("code")}
-          className="gap-2"
+          className="gap-2 max-sm:min-h-11"
         >
           <Code2 size={16} />
           {t.toolbar.code}
@@ -144,6 +193,7 @@ export function ViewToolbar({
             <ToolbarIconButton
               onClick={onReloadPreview}
               label={t.toolbar.reloadPreview}
+              className="hidden sm:inline-flex"
             >
               <RefreshCw size={15} />
             </ToolbarIconButton>
@@ -151,6 +201,7 @@ export function ViewToolbar({
           <PreviewDeviceSelector
             value={deviceSize}
             onChange={onDeviceSizeChange}
+            onReload={onReloadPreview}
           />
         </div>
       )}

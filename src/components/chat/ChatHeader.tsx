@@ -1,6 +1,12 @@
 import { ArrowLeft, History, Play, Settings, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { ProjectSourceDownload } from "../code-viewer/ProjectSourceDownload";
 import {
   Tooltip,
   TooltipContent,
@@ -15,10 +21,11 @@ import { useT } from "../../i18n";
 
 interface ChatHeaderProps {
   isGenerating: boolean;
+  compact?: boolean;
   onOpenSettings: () => void;
   onOpenLibrary: () => void;
   onLaunch?: () => void;
-  sourceAction?: ReactNode;
+  onDownloadSource?: () => Promise<void>;
   onOpenPermissionActivity: () => void;
   onOpenSnapshotHistory: () => void;
   permissionActivityCount: number;
@@ -27,10 +34,11 @@ interface ChatHeaderProps {
 
 export function ChatHeader({
   isGenerating,
+  compact,
   onOpenSettings,
   onOpenLibrary,
   onLaunch,
-  sourceAction,
+  onDownloadSource,
   onOpenPermissionActivity,
   onOpenSnapshotHistory,
   permissionActivityCount,
@@ -65,7 +73,12 @@ export function ChatHeader({
   }, [project]);
 
   return (
-    <header className="relative flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-2 sm:gap-x-4 sm:px-5">
+    <header
+      className={cn(
+        "relative flex min-h-14 shrink-0 items-center border-b bg-card",
+        compact ? "gap-1 px-2 py-1" : "flex-wrap gap-x-4 gap-y-1 px-5 py-2",
+      )}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -74,10 +87,10 @@ export function ChatHeader({
             onClick={onOpenLibrary}
             aria-label={t.product.back}
             disabled={isGenerating}
-            className="shrink-0"
+            className={compact ? "size-11 px-0" : undefined}
           >
             <ArrowLeft size={18} aria-hidden="true" />
-            <span className="hidden sm:inline">{t.sessions.title}</span>
+            {!compact && t.sessions.title}
           </Button>
         </TooltipTrigger>
         <TooltipContent>{t.product.back}</TooltipContent>
@@ -87,7 +100,12 @@ export function ChatHeader({
           data-surface-title
           tabIndex={-1}
           title={title}
-          className="truncate text-sm font-semibold sm:text-base"
+          className={cn(
+            "text-sm font-semibold",
+            compact
+              ? "line-clamp-2 break-words leading-4"
+              : "truncate sm:text-base",
+          )}
         >
           {title}
         </h1>
@@ -100,71 +118,108 @@ export function ChatHeader({
           }
           title={t.product[saveState]}
         >
-          {t.product[saveState]}
+          {compact && saveState === "saved"
+            ? t.product.savedShort
+            : t.product[saveState]}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
+      {!compact && (
+        <div className="flex shrink-0 items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onOpenPermissionActivity}
+                  disabled={permissionActivityCount === 0}
+                  aria-label={t.permissionActivity.open}
+                  className="h-8 w-8 shrink-0 disabled:text-muted-foreground"
+                >
+                  <ShieldCheck size={18} aria-hidden="true" />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t.permissionActivity.open}</TooltipContent>
+          </Tooltip>
+          <ProjectSourceDownload
+            isGenerating={isGenerating}
+            onDownloadSource={onDownloadSource}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onOpenSnapshotHistory}
+                  disabled={snapshotCount === 0}
+                  aria-label={t.snapshots.open}
+                  className="h-8 w-8 shrink-0"
+                >
+                  <History size={18} aria-hidden="true" />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t.snapshots.open}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={onOpenPermissionActivity}
-                disabled={permissionActivityCount === 0}
-                aria-label={t.permissionActivity.open}
-                className="h-8 w-8 shrink-0 disabled:text-muted-foreground"
-              >
-                <ShieldCheck size={18} aria-hidden="true" />
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t.permissionActivity.open}</TooltipContent>
-        </Tooltip>
-        {sourceAction}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onOpenSnapshotHistory}
-                disabled={snapshotCount === 0}
-                aria-label={t.snapshots.open}
+                data-settings-focus-fallback="true"
+                onClick={onOpenSettings}
+                aria-label={t.header.settings}
                 className="h-8 w-8 shrink-0"
               >
-                <History size={18} aria-hidden="true" />
+                <Settings size={18} aria-hidden="true" />
               </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t.snapshots.open}</TooltipContent>
-        </Tooltip>
-        <Button
-          size="sm"
-          onClick={onLaunch}
-          disabled={!onLaunch || isGenerating}
-          aria-label={t.product.run}
-          title={isGenerating ? t.product.stopFirst : t.product.run}
-        >
-          <Play aria-hidden="true" />
-          <span className="hidden sm:inline">{t.product.run}</span>
-        </Button>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              data-settings-focus-fallback="true"
-              onClick={onOpenSettings}
-              aria-label={t.header.settings}
-              className="h-8 w-8 shrink-0"
-            >
-              <Settings size={18} aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t.header.settings}</TooltipContent>
-        </Tooltip>
-      </div>
+            </TooltipTrigger>
+            <TooltipContent>{t.header.settings}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+      <Button
+        size="sm"
+        className={compact ? "min-h-11 gap-1 px-2" : undefined}
+        onClick={onLaunch}
+        disabled={!onLaunch || isGenerating}
+        aria-label={t.product.run}
+        title={isGenerating ? t.product.stopFirst : t.product.run}
+      >
+        <Play aria-hidden="true" />
+        {compact ? t.product.runShort : t.product.run}
+      </Button>
+      {compact && (
+        <ProjectSourceDownload
+          isGenerating={isGenerating}
+          onDownloadSource={onDownloadSource}
+          otherActions={
+            <>
+              <DropdownMenuItem
+                onSelect={onOpenSnapshotHistory}
+                disabled={snapshotCount === 0}
+              >
+                <History aria-hidden="true" />
+                {t.snapshots.open}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={onOpenPermissionActivity}
+                disabled={permissionActivityCount === 0}
+              >
+                <ShieldCheck aria-hidden="true" />
+                {t.permissionActivity.open}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onOpenSettings}>
+                <Settings aria-hidden="true" />
+                {t.header.settings}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          }
+        />
+      )}
     </header>
   );
 }

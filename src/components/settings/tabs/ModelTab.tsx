@@ -161,30 +161,21 @@ export function ModelTab({
       <div className="space-y-2">
         <Label htmlFor="apiType">
           <Cpu size={16} className="inline mr-1" />
-          {t.settings.apiType?.label ?? "API Type"}
+          {t.settings.apiType.label}
         </Label>
         <Select value={formData.apiType} onValueChange={handleApiTypeChange}>
           <SelectTrigger id="apiType" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="openai-compatible">
-              OpenAI Compatible{" "}
-              <span className="text-blue-500">/v1/chat/completions</span>
-            </SelectItem>
-            <SelectItem value="openai">
-              OpenAI <span className="text-indigo-500">/v1/responses</span>
-            </SelectItem>
-            <SelectItem value="anthropic">
-              Anthropic <span className="text-amber-500">/v1/messages</span>
-            </SelectItem>
-            <SelectItem value="google">
-              Google <span className="text-rose-500">/v1beta/models</span>
-            </SelectItem>
+            <SelectItem value="openai-compatible">OpenAI Compatible</SelectItem>
+            <SelectItem value="openai">OpenAI</SelectItem>
+            <SelectItem value="anthropic">Anthropic</SelectItem>
+            <SelectItem value="google">Google Gemini</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          {t.settings.apiType?.hint ?? "Select the API provider type"}
+          {t.settings.apiType.hint}
         </p>
       </div>
 
@@ -227,22 +218,17 @@ export function ModelTab({
           value={formData.apiBaseUrl}
           aria-invalid={Boolean(errors.apiBaseUrl)}
           aria-describedby={
-            errors.apiBaseUrl ? "apiBaseUrl-error" : "apiBaseUrl-preview"
+            errors.apiBaseUrl ? "apiBaseUrl-error" : "apiBaseUrl-hint"
           }
           onChange={(e) =>
             setFormData({ ...formData, apiBaseUrl: e.target.value })
           }
           placeholder={DEFAULT_BASE_URLS[formData.apiType]}
         />
-        <p
-          id="apiBaseUrl-preview"
-          className="text-xs text-muted-foreground break-all"
-        >
-          {t.settings.apiBaseUrl.preview}:{" "}
-          {resolveBaseURL(
-            formData.apiBaseUrl || DEFAULT_BASE_URLS[formData.apiType],
-            formData.apiType,
-          ) + API_ENDPOINTS[formData.apiType]}
+        <p id="apiBaseUrl-hint" className="text-xs text-muted-foreground">
+          {formData.apiType === "openai-compatible"
+            ? t.settings.apiBaseUrl.compatibleHint
+            : t.settings.apiBaseUrl.hint}
         </p>
         {errors.apiBaseUrl && (
           <p
@@ -357,6 +343,17 @@ export function ModelTab({
           </p>
         )}
       </div>
+      <details className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
+        <summary className="cursor-pointer rounded-sm">
+          {t.settings.apiBaseUrl.preview}
+        </summary>
+        <code className="mt-2 block break-all text-xs">
+          {resolveBaseURL(
+            formData.apiBaseUrl || DEFAULT_BASE_URLS[formData.apiType],
+            formData.apiType,
+          ) + API_ENDPOINTS[formData.apiType]}
+        </code>
+      </details>
     </>
   );
 }

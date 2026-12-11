@@ -26,6 +26,10 @@ describe("Library navigation", () => {
         <AppHome
           hasConfiguredModel={false}
           focusPrompt={0}
+          input=""
+          onChange={vi.fn()}
+          attachments={[]}
+          onAttachmentsChange={vi.fn()}
           onCreate={vi.fn()}
           onBlank={vi.fn()}
           onImport={vi.fn()}

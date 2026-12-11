@@ -2,6 +2,11 @@ import type { zh } from "./zh";
 
 export const en: typeof zh = {
   product: {
+    moreActions: "More actions",
+    runShort: "Run",
+    savedShort: "Saved",
+    appendExample: "Add an example to your draft",
+    editExample: "Add CSV export",
     navigation: "Builder navigation",
     title: "What will you create?",
     subtitle: "Turn your ideas into apps you'll actually use.",
@@ -106,13 +111,15 @@ export const en: typeof zh = {
       hint: "Your API key will be saved in local browser settings",
     },
     apiType: {
-      label: "API Type",
-      hint: "Select the API provider type",
+      label: "Provider",
+      hint: "Select the service you use to access the model.",
     },
     apiBaseUrl: {
       label: "API Base URL",
-      hint: "API base URL",
-      preview: "Preview",
+      hint: "Use the API address provided by the service.",
+      compatibleHint:
+        "Enter the address of your local model server or OpenAI-compatible service.",
+      preview: "Request details",
     },
     model: {
       label: "Model Name",
@@ -291,7 +298,7 @@ export const en: typeof zh = {
     },
   },
   chat: {
-    placeholder: "Describe the app you want...",
+    placeholder: "Describe a change…",
     instructions: {
       placeholder: "Add a requirement while the task continues…",
       queued: "Waiting to send",

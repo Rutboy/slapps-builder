@@ -114,7 +114,10 @@ export const SessionItem = memo(function SessionItem({
           <LayoutGrid size={18} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold" title={title}>
+          <h3
+            className="line-clamp-2 break-words text-sm font-semibold"
+            title={title}
+          >
             {title}
           </h3>
           {validDate && (
@@ -225,17 +228,23 @@ export const SessionItem = memo(function SessionItem({
           </Button>
         </form>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
+            className="max-sm:min-h-11"
             disabled={!runnable}
             onClick={() => onLaunch(conv.id)}
           >
             <Play aria-hidden="true" className="size-3.5" />
             {t.product.run}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => onSelect(conv.id)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="max-sm:min-h-11"
+            onClick={() => onSelect(conv.id)}
+          >
             {t.product.edit}
           </Button>
         </div>

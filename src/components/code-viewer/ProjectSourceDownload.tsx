@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Download } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Download, Ellipsis } from "lucide-react";
 import { useT } from "../../i18n";
 import { Button } from "../ui/button";
 import { ProjectDownloadMenu } from "./ProjectDownloadMenu";
@@ -16,41 +16,52 @@ export async function downloadProjectAsZip(
 
 interface ProjectSourceDownloadProps {
   isGenerating: boolean;
-  disabled?: boolean;
-  onDownloadSource: () => Promise<void>;
+  onDownloadSource?: () => Promise<void>;
+  otherActions?: ReactNode;
 }
 
 export function ProjectSourceDownload({
   isGenerating,
-  disabled,
   onDownloadSource,
+  otherActions,
 }: ProjectSourceDownloadProps) {
-  const t = useT().projectDownload;
+  const { product, projectDownload: t } = useT();
   const [sourceError, setSourceError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const sourceDisabled = isGenerating || !onDownloadSource || exporting;
+  const menuLabel = otherActions ? product.moreActions : t.download;
   return (
     <>
       <ProjectDownloadMenu
         trigger={
           <Button
-            size="icon-sm"
+            size={otherActions ? "icon" : "icon-sm"}
             variant="ghost"
-            aria-label={t.download}
-            title={t.download}
-            disabled={isGenerating || disabled || exporting}
+            className={otherActions ? "size-11" : undefined}
+            aria-label={menuLabel}
+            title={menuLabel}
+            data-settings-focus-fallback={otherActions ? "true" : undefined}
+            disabled={!otherActions && sourceDisabled}
           >
-            <Download size={16} />
+            {otherActions ? (
+              <Ellipsis aria-hidden="true" />
+            ) : (
+              <Download aria-hidden="true" size={16} />
+            )}
           </Button>
         }
-        versions={[{ id: "current", label: t.download }]}
+        versions={[{ id: "current", label: t.download, sourceDisabled }]}
         onSource={() => {
+          if (!onDownloadSource || sourceDisabled) return;
           setSourceError("");
           setExporting(true);
           void onDownloadSource()
             .catch(() => setSourceError(t.downloadFailed))
             .finally(() => setExporting(false));
         }}
-      />
+      >
+        {otherActions}
+      </ProjectDownloadMenu>
       {sourceError && (
         <p
           role="alert"

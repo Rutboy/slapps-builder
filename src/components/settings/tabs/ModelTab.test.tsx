@@ -36,7 +36,7 @@ describe("API provider settings", () => {
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole("combobox", { name: "API Type" }));
+    await user.click(screen.getByRole("combobox", { name: "Provider" }));
     await user.click(
       screen.getByRole("option", { name: /OpenAI Compatible/i }),
     );

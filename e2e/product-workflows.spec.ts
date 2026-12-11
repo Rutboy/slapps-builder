@@ -128,7 +128,7 @@ test("creates from the first-launch prompt, edits with AI and CodeMirror, rolls 
   const idea = page.getByRole("textbox", { name: "App idea" });
   await expect(idea).toHaveValue(/personal task manager/);
   await idea.fill("Build a weekly planner");
-  await button(page, "Create app").click();
+  await button(page, "Set up AI model").click();
   const settings = page.getByRole("dialog", { name: "Settings" });
   const key = settings.getByLabel("API Key", { exact: true });
   await expect(key).toHaveAttribute("type", "password");
@@ -181,7 +181,7 @@ test("creates from the first-launch prompt, edits with AI and CodeMirror, rolls 
   await expect(listing.locator("time")).toBeVisible();
   await listing.getByRole("button", { name: "Edit", exact: true }).click();
   await page
-    .getByPlaceholder("Describe the app you want...")
+    .getByPlaceholder("Describe a change…")
     .fill("Switch it to a weekend planner.");
   await button(page, "Send").click();
   await expect(
@@ -433,7 +433,7 @@ test("keeps key actions visible at the four viewport sizes and switches language
   ).toBeVisible();
   await button(page, "Начать с кода").click();
   await expect(
-    page.getByRole("textbox", { name: "Опишите, что нужно сделать…" }),
+    page.getByRole("textbox", { name: "Что изменить в приложении?" }),
   ).toBeVisible();
   await button(page, "Приложение").click();
   await expect(page.locator(".cm-content")).toBeVisible();
@@ -444,10 +444,11 @@ test("keeps key actions visible at the four viewport sizes and switches language
   await noOverflow();
   await button(page, "Запустить").click();
   await expect(page.getByTestId("app-player")).toBeVisible();
-  await page.getByText("Данные приложения", { exact: true }).click();
+  await button(page, "Ещё").click();
   await expect(
     page.getByText("Приложение не использует управляемое хранилище."),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await button(page, "К моим приложениям").click();
   await button(page, "Настройки").click();
   await page.getByRole("tab", { name: "Оформление" }).click();
@@ -460,6 +461,70 @@ test("keeps key actions visible at the four viewport sizes and switches language
   await expect(page.locator("html")).toHaveAttribute("lang", "zh");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await noOverflow();
+});
+
+test("keeps the creation draft and preserves a mobile preview across chat switches", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const project = "Weekly planning and household budget";
+  await importZip(
+    page,
+    project,
+    await fixtureZip(
+      "index.html",
+      '<label>Sample value <input value="1"></label>',
+    ),
+  );
+  await button(page, "Back to my apps").click();
+
+  const idea = page.getByRole("textbox", { name: "App idea" });
+  await idea.fill("My unsent draft");
+  await button(page, "Task manager").click();
+  await expect(idea).toHaveValue(/^My unsent draft\n\n.*personal task manager/);
+  const draft = await idea.inputValue();
+  await page.locator('input[type="file"][accept^="text/"]').setInputFiles({
+    name: "draft-notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Draft attachment"),
+  });
+  await expect(
+    page.getByText("draft-notes.txt", { exact: true }),
+  ).toBeVisible();
+  await card(page, project).getByRole("button", { name: "Run app" }).click();
+  await expect(page.getByTestId("app-player")).toBeVisible();
+  await button(page, "Back to my apps").click();
+  await expect(idea).toHaveValue(draft);
+  await expect(
+    page.getByText("draft-notes.txt", { exact: true }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await card(page, project).getByRole("button", { name: "Edit" }).click();
+  await button(page, "App workspace").click();
+  const value = frame(page).getByRole("textbox", { name: "Sample value" });
+  await value.fill("27");
+  const firstFrame = await page.locator("iframe").getAttribute("src");
+  await button(page, "AI chat").click();
+  await expect(page.locator("iframe")).not.toBeVisible();
+  await button(page, "App workspace").click();
+  await expect(value).toHaveValue("27");
+  await expect(page.locator("iframe")).toHaveAttribute("src", firstFrame!);
+  await expect(button(page, "Run app")).toBeVisible();
+  expect(
+    (await button(page, "Run app").boundingBox())?.height,
+  ).toBeGreaterThanOrEqual(44);
+  await button(page, "More actions").click();
+  await expect(
+    page.getByRole("menuitem", { name: "Download source" }),
+  ).toBeVisible();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "More actions")).toBeFocused();
+  await button(page, "Back to my apps").click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(idea).toHaveValue(draft);
 });
 
 test("offers recovery for unsupported imports and when the local runtime goes offline", async ({
