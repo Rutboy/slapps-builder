@@ -44,7 +44,7 @@ Pointer and touch reordering of lists. MIT. Размер скрипта 45 092 
 </script>
 ```
 
-Keep keyboard-accessible move controls and update application state in onEnd. Keep state in memory.
+Keep keyboard-accessible move controls and update application state in onEnd.
 
 ## Papa Parse 5.5.3
 
@@ -79,14 +79,14 @@ The global bundle includes all icons. Give icon-only buttons accessible names.
 Managed JSON storage for data that must persist across runs. MIT. Размер скрипта 9 500 байт. [Документация](https://github.com/Rutboy/slapps-sdk/blob/fa89a511b84388798c2fca91022047dd18a77fd6/docs/API.md) · [LICENSE.txt](../public/vendor/slapps-sdk/0.1.0/LICENSE.txt)
 
 ```html
-<output aria-live="polite"></output>
+<button type="button" disabled>Add one</button><output aria-live="polite">Loading…</output>
 <script crossorigin="anonymous" src="./vendor/slapps-sdk/0.1.0/slapps.js"></script>
 <script>
-  (async () => { const count = (await slapps.storage.get('count')) ?? 0; await slapps.storage.set('count', count + 1); document.querySelector('output').textContent = count + 1; })().catch(({ code }) => { document.querySelector('output').textContent = 'Storage error: ' + code; });
+  (async () => { const status = document.querySelector('output'); const save = document.querySelector('button'); try { let count = await slapps.storage.get('count'); if (count === undefined) count = 0; status.textContent = count; save.disabled = false; save.onclick = async () => { save.disabled = true; try { await slapps.storage.set('count', count + 1); status.textContent = ++count; } catch ({ code }) { status.textContent = 'Save error: ' + code; } finally { save.disabled = false; } }; } catch ({ code }) { status.textContent = 'Load error: ' + code; } })();
 </script>
 ```
 
-Use finite JSON values. Keep existing keys and JSON shapes when editing. Handle read and write errors visibly; update the UI after the write succeeds. Use this SDK for persistence. The preview sandbox cannot use localStorage or IndexedDB as substitutes. Applications must use a compatible host and cannot call its private HTTP API.
+Use finite JSON values up to 256 KiB serialized UTF-8 per value. Keep existing keys and JSON shapes when editing. Surface SDK errors and wait for write acknowledgement. Calls require a compatible host. The host HTTP API is private.
 
 ## Добавление и версии
 

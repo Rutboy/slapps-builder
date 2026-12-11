@@ -44,6 +44,45 @@ afterEach(() => {
 });
 
 describe("WebAppGenerator operation budget", () => {
+  it("sends the persistence contract and warns about sandbox storage in file results", async () => {
+    const source = `try { sessionStorage.setItem("progress", "1"); } catch {}`;
+    const help = `const help = "window.localStorage.getItem('progress')";`;
+    streamTextMock
+      .mockReturnValueOnce(
+        streamParts([
+          {
+            type: "tool-call",
+            toolCallId: "write-progress",
+            toolName: "write_file",
+            input: { path: "progress.js", content: source },
+          },
+          {
+            type: "tool-call",
+            toolCallId: "write-help",
+            toolName: "write_file",
+            input: { path: "help.js", content: help },
+          },
+          { type: "finish", finishReason: "tool-calls" },
+        ]),
+      )
+      .mockReturnValueOnce(streamParts([{ type: "finish", finishReason: "stop" }]));
+
+    const result = await createGenerator().generate(
+      "Continue the game where I left off.",
+    );
+    const { instructions } = streamTextMock.mock.calls[0][0];
+    expect(instructions).toContain("./vendor/slapps-sdk/0.1.0/slapps.js");
+    expect(instructions).toContain("before enabling");
+    expect(instructions).toContain("failed read");
+    expect(instructions).toContain("no cross-launch storage");
+    const tools = result.messages.filter(({ role }) => role === "tool");
+    expect(tools[0].content).toMatch(/Warning:.*sessionStorage.*sandbox/i);
+    expect(tools[0].toolOutput?.isError).toBeFalsy();
+    expect(tools[1].content).not.toContain("Warning:");
+    expect(result.files).toMatchObject({ "progress.js": source, "help.js": help });
+    expect(streamTextMock).toHaveBeenCalledTimes(2);
+  });
+
   it("uses a finite default without a final-iteration instruction", async () => {
     let requests = 0;
     streamTextMock.mockImplementation(() => {

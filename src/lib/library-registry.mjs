@@ -135,25 +135,22 @@ export function projectLibraryFiles(files) {
   );
 }
 
-export function libraryPrompt(request, files = {}) {
+export function libraryPrompt(request) {
   const keywords = request.slice(0, 4000).toLowerCase();
-  const usesSdk = inspectProjectDependencies(files).libraries.some(
-    ({ id }) => id === "slapps-sdk",
-  );
+  const sdk = libraries.find(({ id }) => id === "slapps-sdk");
+  const describe = (lib) =>
+    `- ${lib.name} (${lib.purpose}): ./${libraryPath(lib)}. ${lib.api} ${lib.limitations}`;
+  const example = (lib) => ` Example with ${lib.exampleMarkup} — ${lib.example}`;
   return (
-    "\n\nOptional managed libraries. Prefer native browser APIs when sufficient. When a requested library is listed, use it by loading its exact local classic script before app.js. Do not embed vendor code or build a replacement under the library name.\n" +
+    "\n\nManaged persistence API. When needed, load the exact local classic script before the app script.\n" +
+    describe(sdk) +
+    example(sdk) +
+    "\n\nOptional managed libraries. Prefer native browser APIs when sufficient. When a requested library is listed, use it by loading its exact local classic script before the app script. Do not embed vendor code or build a replacement under the library name.\n" +
     libraries
+      .filter((lib) => lib !== sdk)
       .map((lib) => {
-        const row = `- ${lib.name} (${lib.purpose}): ./${libraryPath(lib)}. ${lib.api} ${lib.limitations}`;
-        const relevant = lib.promptTerms.some((term) =>
-          keywords.includes(term),
-        );
-        if (lib.id === "slapps-sdk" && !relevant && !usesSdk) {
-          return "- Managed persistence is available from slapps sdk for apps that need to keep user data across runs. Request it explicitly in the project when needed.";
-        }
-        return relevant || (lib.id === "slapps-sdk" && usesSdk)
-          ? row + " Example with " + lib.exampleMarkup + " — " + lib.example
-          : row;
+        const relevant = lib.promptTerms.some((term) => keywords.includes(term));
+        return describe(lib) + (relevant ? example(lib) : "");
       })
       .join("\n")
   );

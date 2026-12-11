@@ -37,4 +37,4 @@ export function inspectProjectDependencies(files: Record<string, unknown>): {
 export function projectLibraryFiles(
   files: Record<string, unknown>,
 ): (LibraryFile & { path: string })[];
-export function libraryPrompt(request: string, files?: Record<string, unknown>): string;
+export function libraryPrompt(request: string): string;

@@ -43,6 +43,7 @@ import {
   type GenerationTermination,
   type GenerationUsage,
 } from "./operation-budget";
+import { browserStorageWarning } from "./browser-storage-warning";
 import { compactRequestHistory } from "./conversation-context";
 import { redactSensitiveText } from "../utils/message-security";
 import {
@@ -718,10 +719,7 @@ export class WebAppGenerator {
     return (
       staticSystemPrompt +
       UI_DESIGN_PRINCIPLES +
-      libraryPrompt(
-        typeof request?.content === "string" ? request.content : "",
-        this.files,
-      ) +
+      libraryPrompt(typeof request?.content === "string" ? request.content : "") +
       listing +
       this.systemPromptSuffix +
       instructionPolicy
@@ -1282,7 +1280,14 @@ export class WebAppGenerator {
         );
       this.commitProjectFiles(next);
     }
-    const normalized = normalizeToolResultForModel(outcome.result);
+    const warnings = next
+      ? outcome.changes
+          .map(({ path }) =>
+            next[path] === undefined ? "" : browserStorageWarning(path, next[path]),
+          )
+          .join("")
+      : "";
+    const normalized = normalizeToolResultForModel(outcome.result + warnings);
     const result = normalizeToolExecutionOutput({
       text: normalized.result,
       isError: outcome.result.startsWith("Error:"),

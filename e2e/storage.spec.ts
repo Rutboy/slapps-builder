@@ -519,6 +519,57 @@ test("fixtures surface unavailable storage without reporting saved data", async 
   }
 });
 
+test("waits for existing data on reopen and reports a failed write without changing it", async ({ page }) => {
+  await page.goto("/");
+  await waitForAppReady(page);
+  const app = await newProject(page, await loadFixture("habits"), "Habit storage delay");
+  const frame = preview(page);
+  const add = frame.getByRole("button", { name: "Add habit" });
+  const name = frame.getByLabel("Habit name");
+  await ready(page);
+  await name.fill("Read 10 pages");
+  await add.click();
+  await expect(frame.getByRole("status")).toHaveText("Saved");
+  await expect(frame.getByText("Read 10 pages", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Back to my apps", exact: true }).click();
+
+  let releaseRead!: () => void;
+  const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+  const requests: string[] = [];
+  await page.route("**/__slapps_storage/rpc", async (route) => {
+    const { method } = route.request().postDataJSON();
+    requests.push(method);
+    if (method === "storage.get") {
+      await readGate;
+      await route.continue();
+    } else await route.abort();
+  });
+  const open = () => page.locator(`[data-project-id="${app}"]`)
+    .getByRole("button", { name: "Run app", exact: true }).click();
+  try {
+    await open();
+    await expect.poll(() => requests).toEqual(["storage.get"]);
+    await expect(add).toBeDisabled();
+  } finally {
+    releaseRead();
+  }
+  await ready(page);
+  await expect(frame.getByText("Read 10 pages", { exact: false })).toBeVisible();
+  expect(requests).toEqual(["storage.get"]);
+
+  await name.fill("Uncommitted habit");
+  await add.click();
+  await expect(frame.getByRole("status")).toHaveText("STORAGE_UNAVAILABLE");
+  await expect(frame.getByText("Uncommitted habit", { exact: false })).toHaveCount(0);
+  await page.reload();
+  await waitForAppReady(page);
+  await open();
+  await ready(page);
+  await expect(frame.getByRole("listitem")).toHaveCount(1);
+  await expect(frame.getByText("Read 10 pages", { exact: false })).toBeVisible();
+  expect(requests).toEqual(["storage.get", "storage.set", "storage.get"]);
+});
+
 async function freePort(host: string) {
   const socket = createServer();
   socket.listen(0, host);

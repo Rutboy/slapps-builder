@@ -20,16 +20,17 @@ const localAsset = (path: string) =>
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("includes the versioned SDK contract for persistent apps and edits to SDK projects", () => {
+it.each([
+  "Запомни последние настройки между запусками",
+  "Continue the game where I left off",
+  "下次打开时继续上一次的进度",
+  "Reformat the first page",
+])("provides SDK instructions without inferring intent from %s", (request) => {
   const sdk = libraries.find((library) => library.id === "slapps-sdk")!;
-  const sdkPath = libraryPath(sdk);
-  expect(libraryPrompt("Change the heading", files)).not.toContain(sdkPath);
-  expect(libraryPrompt("Save a personal best", files)).toContain(sdkPath);
-  expect(
-    libraryPrompt("Change the heading", {
-      "index.html": `<script src="./${sdkPath}"></script>`,
-    }),
-  ).toContain("Keep existing keys and JSON shapes");
+  const prompt = libraryPrompt(request);
+  expect(prompt).toContain(libraryPath(sdk));
+  expect(prompt).toContain("await slapps.storage.get(key)");
+  expect(prompt).toContain("Keep existing keys and JSON shapes");
 });
 
 it("selects only the referenced versions and rejects unknown or root-absolute managed references", () => {
