@@ -1,45 +1,28 @@
 # slapps builder
 
-**Experimental / Pre-alpha** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+slapps builder is an open-source AI builder for static personal web apps and browser games. It is based on [Open Builder v2.0.0](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). [Русский](README.ru.md) · [中文](README.zh-CN.md)
 
-slapps builder is an open-source AI builder for small personal web apps and browser games. Use the local static profile to create, edit, preview, and export an app you control.
+## Run locally
 
-The public [slapps-builder fork](https://github.com/Rutboy/slapps-builder) is the canonical codebase. Its default branch is `slapps-builder`.
+Use Node.js 24 or 25 and pnpm 11.
 
-Based on [Open Builder](https://github.com/Amery2010/open-builder), v2.0.0 at [`174bcf7`](https://github.com/Amery2010/open-builder/tree/174bcf7341a65101f7cdc97ff6fd386dd50ade4c). The static profile adds a direct CodeMirror editor and a loopback HTTP runtime for browser-native apps, while reusing Open Builder's project files, snapshots, ZIP handling, and file agent. The inherited standard profile is included for development and compatibility.
-
-## What you can build
-
-- Start from an HTML, CSS, and vanilla JavaScript template, or import a ZIP or folder containing a root `index.html`. Use relative paths for local pages, scripts, CSS, JSON, and assets.
-- Edit files in **Code**, run them in **Preview**, and use **Reload preview** to restart the current app. Sessions and project snapshots are stored in the browser. Snapshot history supports rollback.
-- Use **Code → Download project → Download source** to export a source ZIP. Editing, preview, import, and export work without a model. A configured model can read and edit allowed project files via the file agent.
-- The static profile supports client-side computation and local files. It excludes user-side servers, npm packages, build pipelines, external resources, and application network requests.
-
-## Run locally from source
-
-Requirements for the verified Windows setup are Git, Node.js 24 and pnpm 11. If needed, install pnpm with `npm install --global pnpm@11` (`npm.cmd` works in PowerShell where script execution is restricted).
-
-```powershell
-git clone --config core.autocrlf=false https://github.com/Rutboy/slapps-builder.git
-cd slapps-builder
+```bash
 pnpm install --frozen-lockfile
-pnpm runtime:static
+pnpm dev
 ```
 
-In a second terminal in the same folder, run `pnpm dev:static`. Open [http://localhost:53193](http://localhost:53193). The runtime binds to `127.0.0.1:53194` and accepts snapshots from the configured Builder origin. For a local production build, run `pnpm build:static` and then `pnpm preview:static` in place of the dev server. Keep the runtime running.
+Open [the Builder](http://localhost:53193). The command starts the Builder and the HTTP Runtime on separate loopback origins. Press Ctrl+C to stop both. Set `SLAPPS_BUILDER_PORT` and `SLAPPS_RUNTIME_PORT` to use other ports. The defaults are 53193 and 53194. The Builder's origin determines which browser storage is available.
 
-## Configure a model
+Use `pnpm build` and `pnpm preview` to check the production Builder locally. Build output goes to `dist/`. The preview command starts its own Runtime and uses the same port settings.
 
-Open **Settings → Model**. Choose **OpenAI**, **Anthropic**, **Google**, or **OpenAI Compatible**. Enter the provider's API base URL, a model ID available to your account, and its API key. Model requests use your provider account and may incur charges. Use an endpoint that allows browser requests from the Builder origin, and keep the key in local settings.
+## Work with projects
 
-For a local model, run an OpenAI-compatible server with a tool-capable model. Select **OpenAI Compatible**, enter the local base URL and exact served model ID. For example, Ollama exposes its compatible API at `http://localhost:11434/v1`. Allow `http://localhost:53193` in the server's CORS settings if needed. If the server ignores authentication and the form requires a value, enter a non-secret placeholder. Local endpoints must support streaming tool calls for the file agent. This stage verified the agent with a mock SSE provider. The static profile uses the API adapter. The inherited native Local CLI is documented in the [Open Builder guide](docs/user-guide.md). [Ollama OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility)
+Each new project starts with `index.html`, `style.css`, and `script.js`. Create or edit files in CodeMirror, preview in desktop, tablet, or mobile widths, and use the conversation history to restore a version. The attachment menu accepts project ZIPs and folders. In Code, **Download source** exports sources and local assets. A saved project that requires a framework opens for inspection and source export.
 
-## Security and licensing
+User apps run as HTML, CSS, vanilla JavaScript, and JSON with local assets. The Builder uses React, TypeScript and Vite. Its trusted UI can connect to OpenAI, Anthropic, Google Gemini, and OpenAI-compatible endpoints. For LM Studio use OpenAI Compatible, the configured server URL and model identifier, and the server's API key or a nonempty placeholder for a server that accepts one. Enable browser CORS on the model endpoint if required by that server.
 
-Run the static runtime on a trusted local machine with synthetic data. The iframe sandbox and CSP restrict preview capabilities. They provide no production isolation guarantee against malicious apps or resource exhaustion. The loopback service has no multi-user authentication, and browser provider keys are accessible to the trusted UI. Projects and settings are scoped to the browser origin. Export sources before changing origin or clearing site data. [Security policy](SECURITY.md) · [Threat model](docs/SECURITY.md)
+## Checks and license
 
-Open Builder, Inc. retains its original copyright. slapps builder's first-party source is licensed under GPLv3. Dependencies retain their own licenses. The current build includes Nodebox code under the Sustainable Use License. Public distribution of the current application builds is on hold. [GPLv3](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm test:e2e`. Install the test browser with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=msedge` when Microsoft Edge is already installed. For dependency and artifact checks use `pnpm build --sourcemap` and `pnpm build:check dist --sourcemaps`.
 
-## Roadmap and contributing
-
-Validate the agent against a local model, separate restricted dependencies from the static distribution, and further test preview isolation and resource limits. The future commercial slapps platform and the independent slapps sdk are separate products. [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing and checks](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+The fork preserves the original GPLv3 license and Open Builder copyright. GitHub Actions remain disabled. Distribution of built artifacts awaits a separate review. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security](SECURITY.md) · [Stage 2](docs/reports/stage-02/SUMMARY.md)

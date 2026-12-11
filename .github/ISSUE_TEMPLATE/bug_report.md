@@ -13,7 +13,7 @@ Use the private reporting channel in [SECURITY.md](../../SECURITY.md) for securi
 - Commit SHA
 - OS, Node.js and pnpm versions
 - Browser and version
-- Profile (static, standard web, or desktop)
+- Builder and Runtime port settings, if customized
 
 ## Steps to reproduce
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Use CodeMirror and the isolated Static Runtime for every project. Start both loopback servers with `pnpm dev`.
+- Keep source ZIP import and export, browser project storage, snapshots, branches and manual editing.
+- Restrict the existing agent to the eight static file tools and keep the supported API providers.
+- Remove alternate runtimes, framework templates, project compilation, Design, MCP, Skills, Local CLI, and native builds.
+- Open saved projects with unsupported sources in source-view and export mode.
+
 This file records changes to slapps builder and preserves the inherited Open Builder release notes.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and versioning adheres to [Semantic Versioning](https://semver.org/).
