@@ -28,7 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { buildProjectZip } from "@/lib/project-assets/archive";
-import { ProjectBuildDownload } from "./ProjectBuildDownload";
+import { ProjectSourceDownload } from "./ProjectSourceDownload";
 import type { PreviewCaptureScope } from "../../lib/design/preview-runtime";
 import type { ScreenshotMode } from "./PreviewScreenshot";
 import {
@@ -417,9 +417,7 @@ export function ViewToolbar({
                 <Shapes size={15} />
               </ToolbarIconButton>
             )}
-            <ProjectBuildDownload
-              files={files}
-              assets={assets}
+            <ProjectSourceDownload
               isGenerating={isGenerating}
               onDownloadSource={() => downloadProjectAsZip(files, assets)}
             />

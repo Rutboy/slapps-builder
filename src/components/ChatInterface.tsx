@@ -22,9 +22,7 @@ import {
   ProjectArchiveAction,
   ProjectArchiveCard,
 } from "./chat/ProjectArchiveCard";
-import { ProjectBuildDialog } from "./code-viewer/ProjectBuildDialog";
 import { staticProfile } from "../lib/static-profile";
-import type { ProjectBuildTarget } from "../lib/project-build/target";
 import { AskUserQuestionCard } from "./chat/AskUserQuestionCard";
 import { GeneratingIndicator } from "./chat/GeneratingIndicator";
 import { SettingsWarning } from "./chat/SettingsWarning";
@@ -62,7 +60,6 @@ import type {
   ProjectFiles,
   ProjectSnapshot,
   Attachment,
-  ProjectPreviewMode,
   DesignSelectionContext,
   PendingUserInstruction,
 } from "../types";
@@ -76,14 +73,6 @@ import type { CustomDesignSystemDraft } from "../lib/design-systems/ai";
 import type { StagedDesignSystemImport } from "../lib/design-systems/importer";
 
 const EMPTY_SNAPSHOTS: ProjectSnapshot[] = [];
-const MobilePreview =
-  import.meta.env.MODE === "static"
-    ? null
-    : lazy(() =>
-        import("./chat/MobilePreview").then((module) => ({
-          default: module.MobilePreview,
-        })),
-      );
 const DiffModal = lazy(() =>
   import("./chat/DiffModal").then((module) => ({ default: module.DiffModal })),
 );
@@ -133,10 +122,6 @@ interface ChatInterfaceProps {
     project: StagedProjectImport,
     signal?: AbortSignal,
   ) => Promise<ProjectImportCommitResult> | ProjectImportCommitResult;
-  files: ProjectFiles;
-  template: string;
-  previewMode: ProjectPreviewMode;
-  sandpackKey: number;
   onReloadPreview: () => void;
   isProjectInitialized: boolean;
   showInlinePreview: boolean;
@@ -206,10 +191,6 @@ export function ChatInterface({
   onOpenSettings,
   onSetFiles,
   onImportProject,
-  files,
-  template,
-  previewMode,
-  sandpackKey,
   onReloadPreview,
   isProjectInitialized,
   showInlinePreview,
@@ -236,9 +217,6 @@ export function ChatInterface({
   const [isSubmittingInstruction, setIsSubmittingInstruction] = useState(false);
   const instructionSubmissionRef = useRef<symbol | null>(null);
   const [showSessionList, setShowSessionList] = useState(false);
-  const [buildTarget, setBuildTarget] = useState<ProjectBuildTarget | null>(
-    null,
-  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesViewportRef = useRef<HTMLDivElement>(null);
   const virtualListRef = useRef<HTMLDivElement>(null);
@@ -840,13 +818,6 @@ export function ChatInterface({
                 conversationId={activeId!}
                 snapshotIds={messageSnapshots.map((snapshot) => snapshot.id)}
                 labels={t.projectArchives}
-                onBuildSnapshot={(snapshotId) =>
-                  setBuildTarget({
-                    kind: "snapshot",
-                    conversationId: activeId!,
-                    snapshotId,
-                  })
-                }
               />
             ) : undefined
           }
@@ -956,35 +927,11 @@ export function ChatInterface({
             ))
           )}
 
-          {showInlinePreview &&
-            previewMode !== "code-only" &&
-            isProjectInitialized &&
-            (inlineWorkspace ? (
-              <div className="h-160 shrink-0 overflow-hidden rounded-lg border bg-background">
-                {inlineWorkspace}
-              </div>
-            ) : (
-              MobilePreview &&
-              !isGenerating && (
-                <Suspense
-                  fallback={
-                    <div className="flex min-h-40 items-center justify-center rounded-lg border bg-muted/30">
-                      <p className="text-sm text-muted-foreground">
-                        {t.app.loading}
-                      </p>
-                    </div>
-                  }
-                >
-                  <MobilePreview
-                    key={`${activeConversation?.activeBranchId}:${activeConversation?.checkoutEpoch}`}
-                    files={files}
-                    template={template}
-                    sandpackKey={sandpackKey}
-                    onReloadPreview={onReloadPreview}
-                  />
-                </Suspense>
-              )
-            ))}
+          {showInlinePreview && inlineWorkspace && (
+            <div className="h-160 shrink-0 overflow-hidden rounded-lg border bg-background">
+              {inlineWorkspace}
+            </div>
+          )}
 
           {activeId &&
             snapshots
@@ -1000,13 +947,6 @@ export function ChatInterface({
                   conversationId={activeId}
                   snapshotId={snapshot.id}
                   labels={t.projectArchives}
-                  onBuildSnapshot={(snapshotId) =>
-                    setBuildTarget({
-                      kind: "snapshot",
-                      conversationId: activeId,
-                      snapshotId,
-                    })
-                  }
                 />
               ))}
           {isGenerating && runtimeWaitMessage && (
@@ -1196,13 +1136,6 @@ export function ChatInterface({
           />
         )}
       </div>
-
-      {!staticProfile && buildTarget && (
-        <ProjectBuildDialog
-          target={buildTarget}
-          onClose={() => setBuildTarget(null)}
-        />
-      )}
 
       {pendingQuestionnaire?.kind === "question" && (
         <div

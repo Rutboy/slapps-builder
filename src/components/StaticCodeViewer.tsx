@@ -1,5 +1,26 @@
 import { useState } from "react";
-import type { CodeViewerProps } from "./CodeViewer";
+import type { PreviewView, ProjectAssets, ProjectFiles } from "../types";
+import type { ProjectFileChangeGuard } from "../lib/utils/project-file-change";
+
+interface CodeViewerProps {
+  conversationId: string;
+  files: ProjectFiles;
+  currentFile: string;
+  onFileSelect: (path: string) => void;
+  onFileChange: (
+    conversationId: string,
+    path: string,
+    content: string,
+    guard?: ProjectFileChangeGuard,
+  ) => void;
+  onRenameFile: (from: string, to: string) => void;
+  onMoveFile: (path: string, folder: string) => void;
+  onDeleteFile: (path: string) => void;
+  defaultPreviewView?: PreviewView;
+  sandpackKey: number;
+  onReloadPreview: () => void;
+  isGenerating?: boolean;
+}
 import { useConversationStore } from "../store/conversation";
 import { isStaticSource, staticProjectError } from "../lib/static-profile";
 import {
@@ -10,7 +31,6 @@ import {
   hasSensitiveProjectFileContent,
   isSensitiveProjectPath,
 } from "../lib/utils/project-file-policy";
-import type { ProjectAssets } from "../types";
 import { FileExplorer } from "./code-viewer/FileExplorer";
 import { ProjectAssetList } from "./code-viewer/ProjectAssetList";
 import { StaticCodeEditor } from "./code-viewer/StaticCodeEditor";

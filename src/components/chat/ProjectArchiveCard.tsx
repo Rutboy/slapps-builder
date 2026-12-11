@@ -6,7 +6,6 @@ import {
 } from "../../store/project-archives";
 import { downloadSnapshotArchive } from "../../lib/project-archives/download";
 import { ProjectDownloadMenu } from "../code-viewer/ProjectDownloadMenu";
-import { staticProfile } from "../../lib/static-profile";
 import { useT } from "../../i18n";
 
 export interface ProjectArchiveLabels {
@@ -22,17 +21,15 @@ interface ProjectArchiveActionProps {
   conversationId: string;
   snapshotIds: readonly string[];
   labels: ProjectArchiveLabels;
-  onBuildSnapshot: (snapshotId: string) => void;
   onDownloadStart?: (snapshotId: string) => void;
   onDownloadError?: (snapshotId: string, error: string) => void;
 }
 
-/** History actions keep their version identity; the stable parent owns the build dialog. */
+/** History actions keep their version identity. */
 export function ProjectArchiveAction({
   conversationId,
   snapshotIds,
   labels,
-  onBuildSnapshot,
   onDownloadStart,
   onDownloadError,
 }: ProjectArchiveActionProps) {
@@ -87,7 +84,6 @@ export function ProjectArchiveAction({
           };
         })}
         onSource={(id) => void download(id)}
-        onBuild={staticProfile ? undefined : onBuildSnapshot}
       />
       {Object.values(errors).some(Boolean) && (
         <span className="text-xs text-destructive" role="alert">
@@ -102,12 +98,10 @@ export function ProjectArchiveCard({
   conversationId,
   snapshotId,
   labels,
-  onBuildSnapshot,
 }: {
   conversationId: string;
   snapshotId: string;
   labels: ProjectArchiveLabels;
-  onBuildSnapshot: (snapshotId: string) => void;
 }) {
   const record = useProjectArchiveStore(
     (state) => state.records[archiveRecordKey(conversationId, snapshotId)],
@@ -145,7 +139,6 @@ export function ProjectArchiveCard({
         conversationId={conversationId}
         snapshotIds={[snapshotId]}
         labels={labels}
-        onBuildSnapshot={onBuildSnapshot}
         onDownloadStart={() => setError(undefined)}
         onDownloadError={(_snapshotId, cause) => setError(cause)}
       />

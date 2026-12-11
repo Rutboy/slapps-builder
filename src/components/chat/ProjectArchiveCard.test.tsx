@@ -63,7 +63,6 @@ describe("ProjectArchiveAction", () => {
         conversationId="conversation-1"
         snapshotIds={["snapshot-1"]}
         labels={labels}
-        onBuildSnapshot={vi.fn()}
       />,
     );
 
@@ -95,7 +94,6 @@ describe("ProjectArchiveAction", () => {
         conversationId="conversation-1"
         snapshotIds={["snapshot-1", "snapshot-2"]}
         labels={labels}
-        onBuildSnapshot={vi.fn()}
       />,
     );
 
@@ -118,44 +116,5 @@ describe("ProjectArchiveAction", () => {
       "conversation-1",
       "snapshot-2",
     );
-  });
-  it("selects a historical build without downloading its source archive", async () => {
-    const onBuildSnapshot = vi.fn();
-    render(
-      <ProjectArchiveAction
-        conversationId="conversation-1"
-        snapshotIds={["snapshot-1"]}
-        labels={labels}
-        onBuildSnapshot={onBuildSnapshot}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Download" }));
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Build static deployment ZIP" }),
-    );
-    expect(onBuildSnapshot).toHaveBeenCalledWith("snapshot-1");
-    expect(downloadSnapshotArchive).not.toHaveBeenCalled();
-  });
-
-  it("offers each historical version under the build submenu", async () => {
-    const onBuildSnapshot = vi.fn();
-    render(
-      <ProjectArchiveAction
-        conversationId="conversation-1"
-        snapshotIds={["snapshot-1", "snapshot-2"]}
-        labels={labels}
-        onBuildSnapshot={onBuildSnapshot}
-      />,
-    );
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Download" }));
-    await user.hover(
-      screen.getByRole("menuitem", { name: "Build static deployment ZIP" }),
-    );
-    const version = await screen.findByRole("menuitem", { name: "snapshot-2" });
-    act(() => version.focus());
-    await user.keyboard("{Enter}");
-    expect(onBuildSnapshot).toHaveBeenCalledWith("snapshot-2");
-    expect(downloadSnapshotArchive).not.toHaveBeenCalled();
   });
 });
