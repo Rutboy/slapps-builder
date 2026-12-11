@@ -23,6 +23,8 @@ User apps run as HTML, CSS, vanilla JavaScript, and JSON with local assets. The 
 
 ## Checks and license
 
+The file agent limits model requests, tools, time, retries and repairs across each task. Static Runtime checks the final snapshot for missing local files, invalid managed dependencies and classic script syntax errors. Preview messages from project JavaScript appear in the diagnostic log. ZIP exports include the exact versions of referenced managed scripts and their license notices. [Managed libraries and examples](docs/LIBRARIES.md) · [Stage 3 benchmark](docs/reports/stage-03/BENCHMARK_PROMPTS.md)
+
 Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm test:e2e`. Install the test browser with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=msedge` when Microsoft Edge is already installed. For dependency and artifact checks use `pnpm build --sourcemap` and `pnpm build:check dist --sourcemaps`.
 
 The fork preserves the original GPLv3 license and Open Builder copyright. GitHub Actions remain disabled. Distribution of built artifacts awaits a separate review. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security](SECURITY.md) · [Stage 2](docs/reports/stage-02/SUMMARY.md)

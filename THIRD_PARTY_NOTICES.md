@@ -22,6 +22,8 @@ Sandpack React, Sandpack Client and Nodebox were dependencies in earlier revisio
 
 ## Distribution
 
+The managed application library files under `public/vendor/` retain the notices shipped with each pinned package. The Chart.js UMD bundle includes @kurkle/color under MIT. The Lucide browser bundle carries ISC and the MIT notice for Feather-derived icons. ZIP exports carry the notices for the managed scripts they include. [Versions and license files](docs/LIBRARIES.md)
+
 An artifact review remains required for every distribution channel. Verify the bundled packages and assets, collect their notices, and provide GPLv3 Corresponding Source when conveying covered builds. GitHub Actions remain disabled, and distribution approval remains unset. [GPLv3 sections 4–6](https://opensource.org/license/gpl-3.0)
 
 User project ZIPs contain their own source and resources. Verify the terms for any assets bundled with those projects.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Bound generation by model and tool calls, time, retries and token limits. Preserve written files and tool history on an incomplete run.
+- Report provider usage when available. Run bounded repairs for blocking checks on the latest Static Runtime snapshot.
+- Ship a pinned local library registry. Include referenced scripts and their license notices in source ZIPs and verify their integrity on import.
+- Add the GPT-6 Luna generation benchmark and independent browser checks for exported projects.
+
 - Use CodeMirror and the isolated Static Runtime for every project. Start both loopback servers with `pnpm dev`.
 - Keep source ZIP import and export, browser project storage, snapshots, branches and manual editing.
 - Restrict the existing agent to the eight static file tools and keep the supported API providers.
