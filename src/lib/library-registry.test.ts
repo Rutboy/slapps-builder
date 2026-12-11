@@ -5,6 +5,7 @@ import {
   assertLibraryBytes,
   libraries,
   libraryPath,
+  libraryPrompt,
   projectLibraryFiles,
 } from "./library-registry.mjs";
 import { buildProjectZip } from "./project-assets/archive";
@@ -18,6 +19,18 @@ const localAsset = (path: string) =>
   readFile(new URL("../../public/" + path, import.meta.url));
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("includes the versioned SDK contract for persistent apps and edits to SDK projects", () => {
+  const sdk = libraries.find((library) => library.id === "slapps-sdk")!;
+  const sdkPath = libraryPath(sdk);
+  expect(libraryPrompt("Change the heading", files)).not.toContain(sdkPath);
+  expect(libraryPrompt("Save a personal best", files)).toContain(sdkPath);
+  expect(
+    libraryPrompt("Change the heading", {
+      "index.html": `<script src="./${sdkPath}"></script>`,
+    }),
+  ).toContain("Keep existing keys and JSON shapes");
+});
 
 it("selects only the referenced versions and rejects unknown or root-absolute managed references", () => {
   expect(projectLibraryFiles(files).map(({ path }) => path)).toEqual([

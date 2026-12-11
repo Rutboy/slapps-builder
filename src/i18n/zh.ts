@@ -508,6 +508,20 @@ export const zh = {
     reloadPreview: "重新加载预览",
     download: "下载项目",
   },
+  storage: {
+    profile: "存储测试用户",
+    panel: "预览存储",
+    localBuild: "本地 SDK 开发版本",
+    runtimeError: "应用运行时错误",
+    showUsage: "查看用量",
+    exportData: "导出数据",
+    exported: "已导出存储数据。",
+    deleteData: "删除数据",
+    confirm: "删除此测试用户在当前应用中的数据？",
+    confirmDeletion: "确认删除",
+    cancel: "取消",
+    usage: "{keys} 个键 · 已使用 {bytes} 字节，上限 {limit} 字节",
+  },
   tool: {
     cancelledReasons: {
       "user-stopped": "已按你的操作停止",

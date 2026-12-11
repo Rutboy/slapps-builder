@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit tracker</title>
+<style>
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui; color: #172338; background: #f3f5f7; }
+  button, input { font: inherit; margin: .25rem; }
+  li { margin-block: .5rem; }
+  canvas { display: block; width: min(100%, 400px); background: #152038; }
+</style>
+<script src="./vendor/slapps-sdk/0.1.0/slapps.js" crossorigin="anonymous"></script>
+<h1>Habit tracker</h1>
+<p role="status">Connecting to storage…</p>
+<label>Habit name <input></label><button type="button" disabled>Add habit</button>
+<ul aria-label="Habits"></ul>
+<script>
+  const status = document.querySelector("[role=status]");
+  const input = document.querySelector("input");
+  const add = document.querySelector("button");
+  const list = document.querySelector("ul");
+  let habits = [];
+  let busy = false;
+
+  function render() {
+    list.replaceChildren(...habits.map((habit, index) => {
+      const row = document.createElement("li");
+      const check = document.createElement("button");
+      check.textContent = habit.done ? "Undo completion" : "Mark complete";
+      check.type = "button";
+      check.onclick = () => save(habits.map((item, i) => i === index ? {...item, done: !item.done} : item));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete habit";
+      remove.onclick = () => save(habits.filter((_, i) => i !== index));
+      row.append(document.createTextNode(habit.name + (habit.done ? " (complete)" : "")), check, remove);
+      return row;
+    }));
+  }
+  async function save(next) {
+    if (busy) return;
+    busy = true;
+    try {
+      await slapps.storage.set("habits", next);
+      habits = next;
+      status.textContent = "Saved";
+      render();
+    } catch (error) { status.textContent = error.code; }
+    finally { busy = false; }
+  }
+  add.onclick = () => {
+    const name = input.value.trim();
+    if (name) void save([...habits, {name, done: false}]);
+  };
+  slapps.storage.get("habits").then((value) => {
+    habits = value ?? [];
+    render();
+    add.disabled = false;
+    status.textContent = "Ready";
+  }).catch((error) => { status.textContent = error.code; });
+</script>
+</html>

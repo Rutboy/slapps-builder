@@ -20,9 +20,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint src scripts e2e vite.config.ts playwright.config.ts eslint.config.js --max-warnings=0",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" \"e2e/**/*.ts\" \"*.{json,ts,js}\"",
-    "test": "vitest run && node --test scripts/static-runtime.test.mjs",
+    "test": "vitest run && node --test scripts/static-runtime.test.mjs scripts/storage.test.mjs",
     "test:e2e": "playwright test",
-    "build:check": "node scripts/check-build-artifacts.mjs"
+    "build:check": "node scripts/check-build-artifacts.mjs",
+    "sdk:check-public": "node --input-type=module -e \"await (await import('./scripts/sdk-artifact.mjs')).checkPublishedSdk()\""
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.41",

@@ -34,8 +34,21 @@ function connectRuntimeConfig({
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), runtimeConfig],
+  server: {
+    ...server,
+    fs: {
+      deny: [
+        "**/.env",
+        "**/.env.*",
+        "**/*.{crt,pem}",
+        "**/.git/**",
+        "**/.slapps-data/**",
+        "**/*.sqlite",
+        "**/*.sqlite-*",
+      ],
+    },
+  },
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
-  server,
   preview: server,
   build: {
     rolldownOptions: {

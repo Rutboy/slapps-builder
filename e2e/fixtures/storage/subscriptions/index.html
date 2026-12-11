@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscription tracker</title>
+<style>
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui; color: #172338; background: #f3f5f7; }
+  button, input { font: inherit; margin: .25rem; }
+  li { margin-block: .5rem; }
+  canvas { display: block; width: min(100%, 400px); background: #152038; }
+</style>
+<script src="./vendor/slapps-sdk/0.1.0/slapps.js" crossorigin="anonymous"></script>
+<h1>Subscription tracker</h1>
+<p role="status">Connecting to storage…</p>
+<label>Subscription name <input id="name"></label>
+<label>Monthly cost <input id="cost" type="number" min="0" step="0.01"></label>
+<button type="button" id="save" disabled>Add subscription</button>
+<p>Monthly total <output data-testid="monthly-total">0.00</output></p>
+<ul aria-label="Subscriptions"></ul>
+<script>
+  const status = document.querySelector("[role=status]");
+  const name = document.querySelector("#name");
+  const cost = document.querySelector("#cost");
+  const add = document.querySelector("#save");
+  const list = document.querySelector("ul");
+  let entries = [];
+  let editing = -1;
+  let busy = false;
+  function render() {
+    document.querySelector("output").textContent = (entries.reduce((sum, item) => sum + item.cents, 0) / 100).toFixed(2);
+    list.replaceChildren(...entries.map((item, index) => {
+      const row = document.createElement("li");
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit subscription";
+      edit.onclick = () => {
+        editing = index;
+        name.value = item.name;
+        cost.value = (item.cents / 100).toFixed(2);
+        add.textContent = "Save subscription";
+      };
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete subscription";
+      remove.onclick = () => save(entries.filter((_, i) => i !== index));
+      row.append(document.createTextNode(item.name), edit, remove);
+      return row;
+    }));
+  }
+  async function save(next) {
+    if (busy) return;
+    busy = true;
+    try {
+      await slapps.storage.set("subscriptions", next);
+      entries = next;
+      editing = -1;
+      add.textContent = "Add subscription";
+      status.textContent = "Saved";
+      render();
+    } catch (error) { status.textContent = error.code; }
+    finally { busy = false; }
+  }
+  add.onclick = () => {
+    const cents = Math.round(cost.valueAsNumber * 100);
+    const label = name.value.trim();
+    if (!label || !Number.isSafeInteger(cents) || cents < 0) {
+      status.textContent = "Enter a name and a valid monthly cost.";
+      return;
+    }
+    const next = entries.slice();
+    next[editing < 0 ? next.length : editing] = {name: label, cents};
+    void save(next);
+  };
+  slapps.storage.get("subscriptions").then((value) => {
+    entries = value ?? [];
+    render();
+    add.disabled = false;
+    status.textContent = "Ready";
+  }).catch((error) => { status.textContent = error.code; });
+</script>
+</html>

@@ -530,6 +530,20 @@ export const en: typeof zh = {
     reloadPreview: "Reload preview",
     download: "Download",
   },
+  storage: {
+    profile: "Storage profile",
+    panel: "Preview storage",
+    localBuild: "Local SDK development build",
+    runtimeError: "Application runtime error",
+    showUsage: "Show usage",
+    exportData: "Export data",
+    exported: "Storage data exported.",
+    deleteData: "Delete data",
+    confirm: "Delete this profile’s data for this app?",
+    confirmDeletion: "Confirm deletion",
+    cancel: "Cancel",
+    usage: "{keys} keys · {bytes} of {limit} bytes",
+  },
   tool: {
     cancelledReasons: {
       "user-stopped": "Stopped by you",

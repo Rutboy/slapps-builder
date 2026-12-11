@@ -1,11 +1,40 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ProjectAssets, ProjectFiles } from "../../types";
 import { staticProjectError } from "../../lib/static-profile";
-import { publishStaticSnapshot } from "../../lib/project-runtime/static-snapshot";
+import {
+  publishStaticSnapshot,
+  type PublishedSnapshot,
+} from "../../lib/project-runtime/static-snapshot";
+import { inspectProjectDependencies } from "../../lib/library-registry.mjs";
+import {
+  bindStorageFrame,
+  type StorageControls as Controls,
+  type TestProfile,
+} from "../../lib/project-runtime/storage-bridge";
+import { StorageControls } from "./StorageControls";
+import { useT } from "../../i18n";
 
-function StaticFrame({ url, id }: { url: string; id: string }) {
+function StaticFrame({
+  url,
+  id,
+  proof,
+  localSdk,
+  app,
+  profile,
+  viewer,
+}: PublishedSnapshot & { app: string; profile: TestProfile; viewer: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const { storage: labels } = useT();
   const [errors, setErrors] = useState<string[]>([]);
+  const [controls, setControls] = useState<Controls>();
+  useLayoutEffect(() => {
+    if (!proof || !frame.current) return;
+    return bindStorageFrame(
+      frame.current,
+      { app, profile, viewer, snapshot: id, proof },
+      setControls,
+    );
+  }, [app, id, profile, proof, viewer]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (
@@ -22,18 +51,25 @@ function StaticFrame({ url, id }: { url: string; id: string }) {
         message.length > 500
       )
         return;
+      const report = proof ? labels.runtimeError : message;
       setErrors((previous) =>
-        previous.length >= 5 || previous.includes(message)
+        previous.length >= 5 || previous.includes(report)
           ? previous
-          : [...previous, message],
+          : [...previous, report],
       );
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [id]);
+  }, [id, proof, labels.runtimeError]);
 
   return (
     <>
+      {localSdk && (
+        <p className="shrink-0 border-b px-3 py-1 text-sm">
+          {labels.localBuild}
+        </p>
+      )}
+      {controls && <StorageControls controls={controls} />}
       <iframe
         ref={frame}
         title="Static preview"
@@ -60,18 +96,33 @@ function StaticFrame({ url, id }: { url: string; id: string }) {
 }
 
 export function StaticPreview({
+  app,
   files,
   assets,
   revision,
 }: {
+  app: string;
   files: ProjectFiles;
   assets: ProjectAssets;
   revision: number;
 }) {
   const unsupported = staticProjectError(files);
+  const { storage: labels } = useT();
   const [viewer] = useState(() => crypto.randomUUID());
-  const [snapshot, setSnapshot] = useState<{ id: string; url: string }>();
+  const [profile, setProfile] = useState<TestProfile>(() =>
+    sessionStorage.getItem("slapps-test-profile") === "B" ? "B" : "A",
+  );
+  const [snapshot, setSnapshot] = useState<{
+    published: PublishedSnapshot;
+    profile: TestProfile;
+    files: ProjectFiles;
+    assets: ProjectAssets;
+    revision: number;
+  }>();
   const [error, setError] = useState<string>();
+  const usesStorage = inspectProjectDependencies(files).libraries.some(
+    ({ id }) => id === "slapps-sdk",
+  );
 
   useEffect(() => {
     if (unsupported) return;
@@ -86,7 +137,8 @@ export function StaticPreview({
         );
         if (!controller.signal.aborted) {
           setError(undefined);
-          setSnapshot(published);
+          if (published)
+            setSnapshot({ published, profile, files, assets, revision });
         }
       } catch (reason) {
         if (!controller.signal.aborted) {
@@ -99,7 +151,7 @@ export function StaticPreview({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [files, assets, revision, unsupported, viewer]);
+  }, [files, assets, revision, unsupported, viewer, profile]);
 
   const problem = unsupported ?? error;
   if (problem)
@@ -108,11 +160,47 @@ export function StaticPreview({
         {problem}
       </p>
     );
-  if (!snapshot)
-    return (
-      <p role="status" className="p-4 text-sm">
-        Preparing static preview…
-      </p>
-    );
-  return <StaticFrame key={snapshot.id} {...snapshot} />;
+  const current =
+    snapshot &&
+    (!snapshot.published.proof ||
+      (snapshot.profile === profile &&
+        snapshot.files === files &&
+        snapshot.assets === assets &&
+        snapshot.revision === revision))
+      ? snapshot
+      : undefined;
+  return (
+    <>
+      {usesStorage && (
+        <label className="flex shrink-0 items-center gap-2 border-b px-3 py-1 text-sm">
+          {labels.profile}
+          <select
+            className="rounded border bg-background px-2 py-1"
+            value={profile}
+            onChange={(event) => {
+              const next = event.target.value === "B" ? "B" : "A";
+              sessionStorage.setItem("slapps-test-profile", next);
+              setProfile(next);
+            }}
+          >
+            <option value="A">Test User A</option>
+            <option value="B">Test User B</option>
+          </select>
+        </label>
+      )}
+      {current ? (
+        <StaticFrame
+          key={current.published.id}
+          {...current.published}
+          app={app}
+          profile={profile}
+          viewer={viewer}
+        />
+      ) : (
+        <p role="status" className="p-4 text-sm">
+          Preparing static preview…
+        </p>
+      )}
+    </>
+  );
 }

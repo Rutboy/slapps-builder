@@ -135,5 +135,48 @@
         "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
       }
     ]
+  },
+  {
+    "id": "slapps-sdk",
+    "name": "slapps sdk",
+    "version": "0.1.0",
+    "purpose": "Managed JSON storage for data that must persist across runs",
+    "promptTerms": [
+      "storage",
+      "persist",
+      "save",
+      "habit",
+      "subscription",
+      "high score",
+      "personal best",
+      "хранен",
+      "сохраня",
+      "сохран",
+      "привыч",
+      "подпис",
+      "рекорд"
+    ],
+    "license": "MIT",
+    "upstream": "https://github.com/Rutboy/slapps-sdk/blob/fa89a511b84388798c2fca91022047dd18a77fd6/docs/API.md",
+    "source": {
+      "repository": "https://github.com/Rutboy/slapps-sdk",
+      "commit": "fa89a511b84388798c2fca91022047dd18a77fd6"
+    },
+    "api": "await slapps.storage.get(key), .set(key, value), .remove(key), .keys(); await slapps.runtime.getInfo(). get returns undefined for absence and null for a stored null. set and remove resolve when the host confirms.",
+    "example": "(async () => { const count = (await slapps.storage.get('count')) ?? 0; await slapps.storage.set('count', count + 1); document.querySelector('output').textContent = count + 1; })().catch(({ code }) => { document.querySelector('output').textContent = 'Storage error: ' + code; });",
+    "exampleMarkup": "<output aria-live=\"polite\"></output>",
+    "limitations": "Use finite JSON values. Keep existing keys and JSON shapes when editing. Handle read and write errors visibly; update the UI after the write succeeds. Use this SDK for persistence. The preview sandbox cannot use localStorage or IndexedDB as substitutes. Applications must use a compatible host and cannot call its private HTTP API.",
+    "script": {
+      "name": "slapps.js",
+      "bytes": 9500,
+      "sha256": "aa820e91de5d0564c33fe7d0077b89500d0bf1aae03697e0d2827ad5aca53b91"
+    },
+    "notices": [
+      {
+        "name": "LICENSE.txt",
+        "bytes": 1080,
+        "sha256": "e4475a820485f7878ac257e9529737d4e1189af2b3586a5a87b5e501336cc11e"
+      }
+    ]
   }
 ]

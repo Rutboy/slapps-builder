@@ -719,6 +719,7 @@ export class WebAppGenerator {
       UI_DESIGN_PRINCIPLES +
       libraryPrompt(
         typeof request?.content === "string" ? request.content : "",
+        this.files,
       ) +
       listing +
       this.systemPromptSuffix +

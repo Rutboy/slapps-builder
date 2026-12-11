@@ -135,14 +135,23 @@ export function projectLibraryFiles(files) {
   );
 }
 
-export function libraryPrompt(request) {
+export function libraryPrompt(request, files = {}) {
   const keywords = request.slice(0, 4000).toLowerCase();
+  const usesSdk = inspectProjectDependencies(files).libraries.some(
+    ({ id }) => id === "slapps-sdk",
+  );
   return (
     "\n\nOptional managed libraries. Prefer native browser APIs when sufficient. When a requested library is listed, use it by loading its exact local classic script before app.js. Do not embed vendor code or build a replacement under the library name.\n" +
     libraries
       .map((lib) => {
         const row = `- ${lib.name} (${lib.purpose}): ./${libraryPath(lib)}. ${lib.api} ${lib.limitations}`;
-        return lib.promptTerms.some((term) => keywords.includes(term))
+        const relevant = lib.promptTerms.some((term) =>
+          keywords.includes(term),
+        );
+        if (lib.id === "slapps-sdk" && !relevant && !usesSdk) {
+          return "- Managed persistence is available from slapps sdk for apps that need to keep user data across runs. Request it explicitly in the project when needed.";
+        }
+        return relevant || (lib.id === "slapps-sdk" && usesSdk)
           ? row + " Example with " + lib.exampleMarkup + " — " + lib.example
           : row;
       })

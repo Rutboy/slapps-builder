@@ -3,8 +3,15 @@ import { blobToDataUrl, readProjectAssetBytes } from "../project-assets/core";
 import { projectFilesForPreview } from "../utils/project-file-policy";
 import { isStaticSource } from "../static-profile";
 
+export type PublishedSnapshot = {
+  id: string;
+  url: string;
+  proof?: string;
+  localSdk?: boolean;
+};
+
 type SnapshotResult = {
-  snapshot?: { id: string; url: string };
+  snapshot?: PublishedSnapshot;
   findings?: string[];
 };
 
@@ -57,7 +64,7 @@ export async function publishStaticSnapshot(
     throw new Error(
       `Static runtime rejected the snapshot (${response.status}).`,
     );
-  const { id, findings } = await response.json();
+  const { id, findings, proof, localSdk } = await response.json();
   signal.throwIfAborted();
   if (
     verify &&
@@ -69,10 +76,20 @@ export async function publishStaticSnapshot(
   )
     throw new Error("Invalid static runtime verification response.");
   if (verify && response.status === 422 && findings.length) return { findings };
-  if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id))
+  if (
+    typeof id !== "string" ||
+    !/^[a-f0-9-]{36}$/.test(id) ||
+    (proof !== undefined &&
+      (typeof proof !== "string" || !/^[a-f0-9-]{36}$/.test(proof)))
+  )
     throw new Error("Invalid static runtime response.");
   return {
-    snapshot: { id, url: origin + "/snapshots/" + id + "/index.html" },
+    snapshot: {
+      id,
+      url: origin + "/snapshots/" + id + "/index.html",
+      proof,
+      localSdk: localSdk === true,
+    },
     findings,
   };
 }

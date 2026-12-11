@@ -12,6 +12,7 @@ interface Library {
   promptTerms: string[];
   license: string;
   upstream: string;
+  source?: { repository: string; commit: string };
   api: string;
   example: string;
   exampleMarkup: string;
@@ -36,4 +37,4 @@ export function inspectProjectDependencies(files: Record<string, unknown>): {
 export function projectLibraryFiles(
   files: Record<string, unknown>,
 ): (LibraryFile & { path: string })[];
-export function libraryPrompt(request: string): string;
+export function libraryPrompt(request: string, files?: Record<string, unknown>): string;

@@ -127,6 +127,8 @@ export function StaticCodeViewer({
         >
           {!unsupported && (
             <StaticPreview
+              key={conversationId}
+              app={conversationId}
               files={files}
               assets={assets}
               revision={previewRevision}

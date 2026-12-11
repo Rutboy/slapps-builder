@@ -117,10 +117,32 @@ function validateSnapshot(files, dependencies) {
   return [...findings].slice(0, 5).map((text) => text.slice(0, 240));
 }
 
-function errorBridge(builderOrigin, id) {
+function errorBridge(builderOrigin, id, proof) {
   return `(() => {
     const target = ${JSON.stringify(builderOrigin)};
     const snapshot = ${JSON.stringify(id)};
+    const proof = ${JSON.stringify(proof ?? null)};
+    if (proof) {
+      function connect(event) {
+        const { type, generation } = event.data ?? {};
+        if (!event.isTrusted || event.source !== parent || event.origin !== target ||
+            type !== "static-runtime-storage-probe" || typeof generation !== "string") return;
+        removeEventListener("message", connect);
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data, ports }) => {
+          if (data?.type === "slapps:connect" && ports.length === 1) {
+            dispatchEvent(new MessageEvent("message", { data, ports, source: parent, origin: target }));
+          }
+          port1.close();
+        };
+        addEventListener("pagehide", () => {
+          port1.close();
+          parent.postMessage({ type: "static-runtime-storage-hide", snapshot, proof, generation }, target);
+        }, { once: true });
+        parent.postMessage({ type: "static-runtime-storage-ready", snapshot, proof, generation }, target, [port2]);
+      }
+      addEventListener("message", connect);
+    }
     let remaining = 20;
     function report(message) {
       if (remaining-- > 0) parent.postMessage({
@@ -129,7 +151,7 @@ function errorBridge(builderOrigin, id) {
     }
     addEventListener("error", event => {
       if (!event.isTrusted) return;
-      if (event instanceof ErrorEvent) report(event.message || "JavaScript error");
+      if (event instanceof ErrorEvent) report(proof ? "JavaScript error" : event.message || "JavaScript error");
       else if (event.target instanceof HTMLScriptElement) report("Script failed to load");
       else if (event.target instanceof HTMLLinkElement) report("Stylesheet or preload failed to load");
       else if (event.target instanceof HTMLImageElement) report("Image failed to load");
@@ -137,16 +159,20 @@ function errorBridge(builderOrigin, id) {
     addEventListener("unhandledrejection", event => {
       if (!event.isTrusted) return;
       const reason = event.reason;
-      report(reason instanceof Error ? reason.message :
+      report(proof ? "Unhandled promise rejection" : reason instanceof Error ? reason.message :
         typeof reason === "string" ? reason : "Unhandled promise rejection");
     });
   })();`;
 }
 
-export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
+export function createStaticRuntime(
+  builderOrigin = builder,
+  libraryRoot,
+  localSdk,
+) {
   const snapshots = new Map();
   let registryAssets;
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const send = (status, body = "") => {
       res.statusCode = status;
       res.end(req.method === "HEAD" ? undefined : body);
@@ -212,7 +238,8 @@ export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
             return send(503, "Managed library integrity check failed");
           for (const { path } of files) {
             snapshot.set(path, {
-              bytes: resources.get(path),
+              bytes:
+                localSdk?.path === path ? localSdk.bytes : resources.get(path),
               mime: mimeTypes[extname(path)],
             });
           }
@@ -222,13 +249,22 @@ export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
           (key) => snapshots.get(key).viewer === input.viewer,
         );
         if (owned.length >= 2) snapshots.delete(owned[0]);
-        snapshots.set(id, { viewer: input.viewer, files: snapshot });
+        const proof =
+          input.verify !== true &&
+          dependencies.libraries.some(({ id }) => id === "slapps-sdk")
+            ? randomUUID()
+            : undefined;
+        snapshots.set(id, { viewer: input.viewer, files: snapshot, proof });
         if (snapshots.size > 16)
           snapshots.delete(snapshots.keys().next().value);
         res.setHeader("Content-Type", "application/json");
         return send(
           201,
-          JSON.stringify(input.verify === true ? { id, findings } : { id }),
+          JSON.stringify(
+            input.verify === true
+              ? { id, findings }
+              : { id, proof, localSdk: Boolean(proof && localSdk) },
+          ),
         );
       } catch {
         return send(400, "Invalid static snapshot");
@@ -252,7 +288,8 @@ export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
     }
     if (path !== bridgeFile && !isManagedLibraryPath(path) && !validPath(path))
       return send(400, "Invalid path");
-    const snapshot = snapshots.get(id)?.files;
+    const record = snapshots.get(id);
+    const snapshot = record?.files;
     if (!snapshot) return send(404, "Snapshot not found");
     const scope = `${origin}/snapshots/${id}/`;
     res.setHeader(
@@ -276,7 +313,7 @@ export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
     }
     if (path === bridgeFile) {
       res.setHeader("Content-Type", mimeTypes[".js"]);
-      return send(200, errorBridge(builderOrigin, id));
+      return send(200, errorBridge(builderOrigin, id, record.proof));
     }
     const file = snapshot.get(path);
     if (!file) return send(404, "File not found");
@@ -291,5 +328,25 @@ export function createStaticRuntime(builderOrigin = builder, libraryRoot) {
         `<script src="${scope}${bridgeFile}" crossorigin="anonymous"></script>` +
         html.slice(prefix.length),
     );
+  });
+  function canStartStorage({ snapshot, viewer, proof }) {
+    const record = snapshots.get(snapshot);
+    if (!record?.proof || record.viewer !== viewer || record.proof !== proof)
+      return false;
+    return (
+      [...snapshots.values()].findLast(
+        (candidate) => candidate.viewer === viewer,
+      ) === record
+    );
+  }
+  return Object.assign(server, {
+    canStartStorage,
+    claimStorageSnapshot(context) {
+      if (!canStartStorage(context)) return false;
+      const record = snapshots.get(context.snapshot);
+      if (record.claimed) return false;
+      record.claimed = true;
+      return true;
+    },
   });
 }
