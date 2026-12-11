@@ -49,35 +49,6 @@ beforeEach(() => {
 });
 
 describe("conversation branches and immutable versions", () => {
-  it("cleans restored Design headers without rewriting the historical snapshot", () => {
-    const id = store().createConversation();
-    turn(id, "A");
-    const legacy = {
-      "DESIGN.md":
-        "<!-- Untrusted visual reference. Source: https://example.test/DESIGN.md; sha256: abc -->\n\n# Reference",
-    };
-    const snapshot = snaps().createSnapshot(id, "legacy-design", legacy, {})!;
-    // Keep the current project at a historical cursor so checkout cannot refresh its head.
-    useConversationStore.setState((state) => ({
-      conversations: {
-        ...state.conversations,
-        [id]: {
-          ...state.conversations[id],
-          checkout: {
-            branchId: current(id).activeBranchId!,
-            snapshotId: snapshot.id,
-            messageId: "legacy-design",
-          },
-        },
-      },
-    }));
-    const serialized = JSON.stringify(snaps().snapshots[id]);
-    store().checkoutSnapshot(id, snapshot.id);
-    expect(current(id).files["DESIGN.md"]).toBe("# Reference");
-    expect(snaps().reconstructFiles(id, snapshot.id)).toEqual(legacy);
-    expect(JSON.stringify(snaps().snapshots[id])).toBe(serialized);
-  });
-
   it("preserves C after checkout B and continuation D, including serialized reload", () => {
     const id = store().createConversation();
     turn(id, "A");
@@ -219,7 +190,7 @@ describe("conversation branches and immutable versions", () => {
     },
   );
 
-  it("restores metadata and assets, and clears mutable CLI sessions across checkout", () => {
+  it("restores assets and compressed context across checkout", () => {
     const id = store().createConversation();
     const asset: ProjectAsset = {
       path: "public/picture.png",
@@ -233,19 +204,15 @@ describe("conversation branches and immutable versions", () => {
     store().setAssetsForConversation(id, { [asset.path]: asset });
     const a = turn(id, "A");
     store().setAssetsForConversation(id, {});
-    store().setTemplate("static");
     turn(id, "B");
     const main = current(id).activeBranchId!;
     store().setCompressedContext({ summary: "B only", fromIndex: 2 });
     store().checkoutSnapshot(id, a.id);
     expect(current(id).assets).toEqual({ [asset.path]: asset });
-    expect(current(id).template).toBe("vite-react-ts");
-    expect(current(id).localAgentSessions).toBeUndefined();
     store().ensureWritableBranch(id);
     expect(current(id).compressedContext).toBeUndefined();
     store().switchBranch(id, main);
     expect(current(id).assets).toEqual({});
-    expect(current(id).template).toBe("static");
     expect(current(id).compressedContext?.summary).toBe("B only");
   });
 
@@ -273,7 +240,6 @@ describe("conversation branches and immutable versions", () => {
         { role: "user", content: "A" },
         { role: "assistant", content: "Done A" },
       ],
-      template: "static",
       isProjectInitialized: true,
       createdAt: 1,
       updatedAt: 2,
@@ -349,7 +315,6 @@ describe("conversation branches and immutable versions", () => {
         { role: "user", content: "Old" },
         { role: "assistant", content: "Done Old" },
       ],
-      template: "static",
       isProjectInitialized: true,
       createdAt: 1,
       updatedAt: 2,

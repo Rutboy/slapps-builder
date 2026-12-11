@@ -20,7 +20,6 @@ describe("conversation continuation context", () => {
         },
       ],
       files: {},
-      template: "vite-react-ts",
       isProjectInitialized: true,
       createdAt: 1,
       updatedAt: 1,
@@ -42,7 +41,6 @@ describe("conversation continuation context", () => {
         { role: "user", content: "Continue safely" },
       ],
       files: {},
-      template: "vite-react-ts",
       isProjectInitialized: true,
       compressedContext: {
         fromIndex: 2,

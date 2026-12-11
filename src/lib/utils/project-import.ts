@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { ProjectFiles, ProjectPreviewMode } from "../../types";
+import type { ProjectFiles } from "../../types";
 import {
   hasSensitiveProjectFileContent,
   isSensitiveProjectPath,
@@ -16,10 +16,6 @@ import {
   stageProjectAsset,
   type StagedProjectAsset,
 } from "../project-assets/core";
-import {
-  assessProjectRuntime,
-  type ProjectRuntimeCapabilities,
-} from "../project-runtime/capabilities";
 import { digestProjectSnapshot } from "../project-runtime/snapshot";
 
 export const PROJECT_IMPORT_LIMITS = {
@@ -42,14 +38,11 @@ export interface StagedProjectImport {
   name: string;
   files: ProjectFiles;
   assets?: StagedProjectAsset[];
-  template: string;
-  previewMode: ProjectPreviewMode;
   activeFile?: string;
   report: ProjectImportReport;
   /** Local checks bind the reviewed source snapshot, not successful compilation. */
   preflight: {
     digest: string;
-    capabilities: ProjectRuntimeCapabilities;
   };
 }
 
@@ -279,30 +272,6 @@ function decodeText(bytes: Uint8Array): string | null {
   }
 }
 
-export function inferProjectPreview(files: ProjectFiles): {
-  template: string;
-  previewMode: ProjectPreviewMode;
-} {
-  const { template, previewMode } = assessProjectRuntime(files);
-  return { template, previewMode };
-}
-
-function chooseActiveFile(files: ProjectFiles): string | undefined {
-  const preferred = [
-    "src/App.tsx",
-    "src/App.jsx",
-    "src/main.tsx",
-    "src/main.jsx",
-    "App.tsx",
-    "App.jsx",
-    "index.html",
-    "package.json",
-  ];
-  return (
-    preferred.find((path) => path in files) ?? Object.keys(files).sort()[0]
-  );
-}
-
 function cleanProjectName(name: string): string {
   return (
     name
@@ -410,7 +379,6 @@ async function stageSourceEntries(
   }
   const validation = validateProjectFiles(files);
   if (!validation.ok) throw new Error(validation.error);
-  const capabilities = assessProjectRuntime(files);
   const digest = await digestProjectSnapshot(files, assets);
   signal?.throwIfAborted();
   const stats = getProjectFilesStats(files);
@@ -421,11 +389,10 @@ async function stageSourceEntries(
     name: cleanProjectName(name),
     files,
     assets,
-    template: capabilities.template,
-    previewMode: capabilities.previewMode,
-    activeFile: chooseActiveFile(files),
+    activeFile:
+      "index.html" in files ? "index.html" : Object.keys(files).sort()[0],
     report,
-    preflight: { digest, capabilities },
+    preflight: { digest },
   };
 }
 
@@ -678,66 +645,4 @@ export async function stageProjectFromDirectoryHandle(
   }
   await walk(root, "");
   return stageSourceEntries(root.name, entries, report, signal);
-}
-
-export async function stageProjectFromTauriDirectory(
-  signal?: AbortSignal,
-): Promise<StagedProjectImport | null> {
-  signal?.throwIfAborted();
-  const [dialog, fs, pathModule] = await Promise.all([
-    import("@tauri-apps/plugin-dialog"),
-    import("@tauri-apps/plugin-fs"),
-    import("@tauri-apps/api/path"),
-  ]);
-  signal?.throwIfAborted();
-  const selection = await dialog.open({ directory: true, multiple: false });
-  signal?.throwIfAborted();
-  if (typeof selection !== "string") return null;
-
-  const report = createReport();
-  const entries: SourceEntry[] = [];
-  const projectName = await pathModule.basename(selection);
-  const rootReason = classifyProjectPath(projectName, true);
-  if (rootReason) {
-    incrementSkip(report, rootReason);
-    return stageSourceEntries(projectName, entries, report, signal);
-  }
-  async function walk(absolute: string, prefix: string): Promise<void> {
-    signal?.throwIfAborted();
-    for (const entry of await fs.readDir(absolute)) {
-      signal?.throwIfAborted();
-      const childPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isSymlink) {
-        incrementSkip(report, "symlink");
-        continue;
-      }
-      const childAbsolute = await pathModule.join(absolute, entry.name);
-      if (entry.isDirectory) {
-        const reason = classifyProjectPath(childPath, true);
-        if (reason) {
-          incrementSkip(report, reason);
-          continue;
-        }
-        await walk(childAbsolute, childPath);
-      } else if (entry.isFile) {
-        const reason = classifyProjectPath(childPath);
-        if (
-          reason &&
-          !(reason === "binary" && projectAssetMimeTypeForPath(childPath))
-        ) {
-          incrementSkip(report, reason);
-          continue;
-        }
-        const stat = await fs.stat(childAbsolute);
-        signal?.throwIfAborted();
-        entries.push({
-          path: childPath,
-          size: stat.size,
-          read: () => fs.readFile(childAbsolute),
-        });
-      }
-    }
-  }
-  await walk(selection, "");
-  return stageSourceEntries(projectName, entries, report, signal);
 }

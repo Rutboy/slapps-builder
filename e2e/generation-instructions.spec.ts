@@ -110,11 +110,9 @@ async function seedProject(page: Page, modelUrl: string): Promise<void> {
           ...state.system,
           language: "en",
           theme: "dark",
-          autoQaEnabled: false,
         },
         ai: {
           ...state.ai,
-          runtime: "api",
           apiType: "openai-compatible",
           apiBaseUrl,
           apiKey: "test-only",
@@ -127,12 +125,11 @@ async function seedProject(page: Page, modelUrl: string): Promise<void> {
     store.switchConversation(id);
     const result = store.replaceProject({
       files: {
-        "src/App.tsx": "export const App = 1;",
-        "src/main.ts": "export const main = 2;",
+        "index.html": "<p>Instruction fixture</p>",
+        "src/app.js": "export const App = 1;",
+        "src/main.js": "export const main = 2;",
       },
-      template: "vite-react-ts",
-      previewMode: "code-only",
-      activeFile: "src/App.tsx",
+      activeFile: "src/app.js",
     });
     if (!result.ok) throw new Error(result.error);
     useConversationStore.setState(
@@ -256,11 +253,12 @@ test("keeps the dark file tree readable when an ancestor uses a light color sche
   page,
 }) => {
   await seedProject(page, "http://127.0.0.1:1/v1");
-  const file = page.getByRole("button", { name: "main.ts", exact: true });
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  const file = page.getByRole("button", { name: "main.js", exact: true });
   await expect(file).toBeVisible();
   const colors = await file.evaluate((node) => {
-    const wrapper = node.closest<HTMLElement>(".sp-wrapper");
-    if (!wrapper) throw new Error("Missing Sandpack wrapper");
+    const wrapper = node.closest<HTMLElement>(".editor");
+    if (!wrapper) throw new Error("Missing editor");
     wrapper.style.colorScheme = "light";
     const reference = document.createElement("span");
     reference.style.color = "var(--foreground)";

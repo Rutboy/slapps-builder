@@ -6,7 +6,6 @@ import type {
   AttachmentRef as _AttachmentRef,
   MessageMetadata as _MessageMetadata,
 } from "../lib/ai/generator-types";
-import type { LocalAgentProvider } from "../lib/local-agent/providers";
 
 export type {
   ProjectFiles,
@@ -22,21 +21,13 @@ export type {
   StructuredGenerationErrorKind,
   GeneratorOptions,
   GeneratorEvents,
-  ToolExecutionContent,
-  ToolExecutionContext,
   ToolExecutionOutput,
-  McpToolExecutionIdentity,
   AttachmentRef,
   ResolvedAttachment,
   MessageMetadata,
-  DesignSelectionContext,
 } from "../lib/ai/generator-types";
 
-export type {
-  AISettings,
-  WebSearchSettings,
-  AssetSearchSettings,
-} from "../store/settings";
+export type { AISettings } from "../store/settings";
 export type { OpenAIClientConfig } from "../lib/ai/client";
 export type { ApiType } from "../lib/ai/provider-config";
 
@@ -151,8 +142,6 @@ export interface MergedMessage {
   errorKind?: _StructuredGenerationErrorKind;
   errorRetryable?: boolean;
   errorStatus?: number;
-  localCliFailure?: _Message["localCliFailure"];
-  localCli?: _MessageMetadata["localCli"];
 }
 
 // ─── Snapshot types ─────────────────────────────────────────────────────────
@@ -175,14 +164,7 @@ export interface ProjectSnapshot {
   /** Legacy positional links have been resolved once (including unlinked records). */
   messageLinkVersion?: 1;
   hidden?: boolean;
-  projectState?: Pick<
-    Conversation,
-    | "template"
-    | "previewMode"
-    | "designState"
-    | "activeFile"
-    | "isProjectInitialized"
-  >;
+  projectState?: Pick<Conversation, "activeFile" | "isProjectInitialized">;
   id: string;
   /** The conversation this snapshot belongs to */
   conversationId: string;
@@ -234,41 +216,6 @@ export interface CompressedContext {
   fromIndex: number;
 }
 
-export type { LocalAgentProvider } from "../lib/local-agent/providers";
-export type {
-  LocalAgentRunScope,
-  LocalAgentRunScopeKind,
-  LocalCliCatalogAuthority,
-  LocalCliFailure,
-  LocalCliFailureCode,
-  LocalCliFailurePhase,
-  LocalCliInspectionStatus,
-  LocalCliPreparedMetadata,
-  LocalCliRetryPolicy,
-  LocalCliRunStatus,
-  LocalCliUnavailableReason,
-  LocalCliUsage,
-  LocalCliHostToolOutcome,
-  LocalToolAnnotations,
-  LocalToolHostApproval,
-} from "../lib/local-agent/types";
-
-export interface LocalAgentSessionRef {
-  provider: LocalAgentProvider;
-  sessionId: string;
-  transcriptFingerprint: string;
-  model?: string;
-  /** Compatibility material captured by the backend before a run starts. */
-  compatibilityKey?: string;
-  installationFingerprint?: string;
-  actualModel?: string;
-  actualEffort?: string;
-  cliVersion: string;
-  updatedAt: number;
-}
-
-export type ProjectPreviewMode = "sandpack" | "code-only";
-
 /** Canonical preview device used for persisted preferences and evidence. */
 export type PreviewView = "desktop" | "tablet" | "mobile";
 
@@ -281,41 +228,6 @@ export function normalizePreviewView(value: unknown): PreviewView {
   return isPreviewView(value) ? value : "desktop";
 }
 
-/** User-facing workflow mode. It is intentionally separate from the lower-level
- * execution modes used by the generator and local-agent protocol. */
-export type WorkspaceMode = "auto" | "plan" | "design";
-
-export type PlanReturnMode = Exclude<WorkspaceMode, "plan">;
-
-export type DesignSystemSource = "builtin" | "imported" | "custom" | "legacy";
-
-export interface DesignSystemRef {
-  id: string;
-  name: string;
-  source: DesignSystemSource;
-  version: string;
-  /** SHA-256 of the normalized package. Legacy DESIGN.md references may not
-   * have a digest until the user explicitly upgrades them. */
-  digest?: string;
-}
-
-export interface DesignRecommendation {
-  systemId: string | null;
-  reason: string;
-  createdAt: number;
-}
-
-export interface ConversationDesignState {
-  /** The current choice. Empty projects retain it until initialization; an
-   * initialized project applies it through the canonical package writer. */
-  selectedSystem?: DesignSystemRef;
-  /** The package whose canonical DESIGN.md and tokens.css are in the project. */
-  appliedSystem?: DesignSystemRef;
-  recommendation?: DesignRecommendation;
-  /** A failed automatic decision remains retryable on the next request. */
-  autoSelectionError?: boolean;
-}
-
 export interface PendingUserInstruction {
   id: string;
   conversationId: string;
@@ -325,7 +237,6 @@ export interface PendingUserInstruction {
   afterMessageIndex?: number;
   content: string;
   attachments: _AttachmentRef[];
-  forcedSkillIds: string[];
   status: "queued" | "delivering" | "cancelled" | "failed" | "uncertain";
 }
 
@@ -333,10 +244,7 @@ export interface ConversationBranchState {
   messages: _Message[];
   files: _ProjectFiles;
   assets?: ProjectAssets;
-  template: string;
-  previewMode?: ProjectPreviewMode;
   isProjectInitialized: boolean;
-  designState?: ConversationDesignState;
   activeFile?: string;
   compressedContext?: CompressedContext;
 }
@@ -371,30 +279,15 @@ export interface Conversation {
   files: _ProjectFiles;
   /** Binary project assets keyed by their project-relative path. */
   assets?: ProjectAssets;
-  template: string;
-  previewMode?: ProjectPreviewMode;
   /** Project preference for the initial preview device. Manual device changes
    * are intentionally kept as a mount-local UI override. */
   defaultPreviewView?: PreviewView;
   isProjectInitialized: boolean;
-  workspaceMode?: WorkspaceMode;
   /** Where approval should return when Plan was entered from another mode. */
-  planReturnMode?: PlanReturnMode;
-  designState?: ConversationDesignState;
   compressedContext?: CompressedContext;
-  localAgentSessions?: Partial<
-    Record<LocalAgentProvider, LocalAgentSessionRef>
-  >;
   activeFile?: string;
   pinned?: boolean;
   archived?: boolean;
-  /** Read-only provenance for conversations materialized from a starter. */
-  templateOrigin?: {
-    templateId: string;
-    templateName: string;
-    contentDigest: string;
-    createdAt: number;
-  };
   createdAt: number;
   updatedAt: number;
 }
@@ -427,44 +320,3 @@ export interface ProjectAsset {
 }
 
 export type ProjectAssets = Record<string, ProjectAsset>;
-
-// ─── Project template types ─────────────────────────────────────────────────
-
-export interface ProjectTemplate {
-  id: string;
-  name: string;
-  description?: string;
-  files: _ProjectFiles;
-  /** Binary asset references owned by this Starter. Schema v3 records include
-   * this table in their content digest; older records implicitly contain none. */
-  assets?: ProjectAssets;
-  template: string;
-  previewMode?: ProjectPreviewMode;
-  /** Presentation metadata only; intentionally excluded from contentDigest. */
-  defaultPreviewView?: PreviewView;
-  sourceConversationId?: string;
-  tags: string[];
-  /** Records without this field are retained v1 templates. */
-  schemaVersion?: 1 | 2 | 3;
-  contentDigest?: string;
-  activeFile?: string;
-  designState?: ConversationDesignState;
-  analysis?: {
-    framework: string;
-    language: string;
-    tests: string[];
-    designSystem?: string;
-    autoTags: string[];
-  };
-  safety?: {
-    status: "safe" | "pending-upgrade";
-    excludedPaths: string[];
-    redactedPaths: string[];
-    preparedAt?: number;
-  };
-  sourceUpdatedAt?: number;
-  lastUsedAt?: number;
-  useCount?: number;
-  createdAt: number;
-  updatedAt: number;
-}

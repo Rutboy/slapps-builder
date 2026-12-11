@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettingsStore } from "../store/settings";
-import { useProjectTemplateLibraryUi } from "./useProjectTemplateController";
+
 import { useCommandPaletteActions } from "./useCommandPaletteActions";
 
 vi.mock("localforage", () => ({
@@ -19,18 +18,14 @@ vi.mock("localforage", () => ({
   },
 }));
 
-describe("command palette project starters", () => {
+describe("command palette actions", () => {
   beforeEach(() => {
     useSettingsStore.setState((state) => ({
       system: { ...state.system, language: "en" },
     }));
-    useProjectTemplateLibraryUi.setState({
-      open: false,
-      sourceConversationId: null,
-    });
   });
 
-  it("keeps New conversation blank and opens starters with a separate action", () => {
+  it("creates a conversation through the existing command", () => {
     const createConversation = vi.fn();
     const { result } = renderHook(() =>
       useCommandPaletteActions({
@@ -47,12 +42,7 @@ describe("command palette project starters", () => {
       result.current.find((action) => action.id === "new-conversation")!.run(),
     );
     expect(createConversation).toHaveBeenCalledTimes(1);
-    expect(useProjectTemplateLibraryUi.getState().open).toBe(false);
 
-    act(() =>
-      result.current.find((action) => action.id === "open-templates")!.run(),
-    );
     expect(createConversation).toHaveBeenCalledTimes(1);
-    expect(useProjectTemplateLibraryUi.getState().open).toBe(true);
   });
 });

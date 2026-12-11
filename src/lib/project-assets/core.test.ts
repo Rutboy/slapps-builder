@@ -154,9 +154,7 @@ describe("project assets", () => {
 
     expect(secondRef).toBe(firstRef);
     expect(await getProjectAssetBlob(firstRef)).toBeInstanceOf(Blob);
-    expect(files[asset.modulePath]).toContain(
-      'export default "/generated/hero.png"',
-    );
+    expect(files[asset.modulePath]).toContain("export default new URL(");
     expect(files[asset.modulePath]).not.toContain("data:image");
     expect(await readProjectAssetBytes(asset)).toEqual(pngBytes);
 
@@ -236,7 +234,7 @@ describe("project assets", () => {
 
     expect(sourceAsset.publicPath).toBe("");
     expect(createProjectAssetModule(sourceAsset)).toContain(
-      'export { default } from "../assets/logo.png"',
+      'export default new URL("../assets/logo.png", import.meta.url).href',
     );
     expect(publicAsset.publicPath).toBe("/src/assets/logo.png");
     expect(

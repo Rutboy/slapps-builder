@@ -7,8 +7,6 @@ export const SLASH_COMMANDS = [
   "clear",
   "reset",
   "compact",
-  "health",
-  "review",
   "continue",
   "retry",
 ] as const;

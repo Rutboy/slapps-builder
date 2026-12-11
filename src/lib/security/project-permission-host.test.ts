@@ -6,7 +6,6 @@ import { getPermissionActivity, clearPermissionActivity } from "./activity-log";
 import { createHostProjectPermissionSession } from "./project-permission-host";
 import { useProjectPermissionStore } from "../../store/project-permission";
 import { WebAppGenerator } from "../ai/generator";
-import { BUILTIN_TOOLS } from "../ai/tools-schema";
 
 function authorizeInput(
   session: ReturnType<typeof createHostProjectPermissionSession>,
@@ -144,7 +143,6 @@ describe("Host Project Permission Session", () => {
       model: "test",
       conversationId: "conversation-denied",
       initialFiles: { "src/old.ts": "old" },
-      tools: { delete_file: BUILTIN_TOOLS.delete_file },
       projectPermissionSession: session,
       onProjectPermissionRequestFinished: (callId, error) =>
         useProjectPermissionStore.getState().finishRequest(callId, error),

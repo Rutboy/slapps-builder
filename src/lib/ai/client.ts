@@ -4,7 +4,6 @@ import {
   GeneratorEvents,
   ProjectFiles,
 } from "./generator";
-import type { ToolSet } from "ai";
 import type { ApiType } from "./provider";
 import {
   defaultModelForApiType,
@@ -17,36 +16,15 @@ export interface OpenAIClientConfig {
   apiKey: string;
   model?: string;
   stream?: boolean;
-  providerToolNames?: string[];
 }
 
 export function createOpenAIGenerator(
   config: OpenAIClientConfig,
   events?: GeneratorEvents,
   initialFiles?: ProjectFiles,
-  customTools?: ToolSet,
-  customToolHandler?: GeneratorOptions["customToolHandler"],
-  extras?: Pick<
+  extras?: Omit<
     GeneratorOptions,
-    | "tools"
-    | "systemPrompt"
-    | "userInstructions"
-    | "askUserQuestion"
-    | "requestPlanApproval"
-    | "onPlanApproved"
-    | "dispatchSubagent"
-    | "executionMode"
-    | "runtimePlatform"
-    | "toolRuntime"
-    | "conversationId"
-    | "allowedMcpAliases"
-    | "initialSkillContext"
-    | "prepareInitializedProject"
-    | "prepareProjectCommit"
-    | "authorizeToolCall"
-    | "projectPermissionSession"
-    | "onProjectPermissionAuthorityChange"
-    | "onProjectPermissionRequestFinished"
+    "apiType" | "apiBaseUrl" | "apiKey" | "model" | "stream" | "initialFiles"
   >,
 ): WebAppGenerator {
   const apiType = config.apiType ?? "openai-compatible";
@@ -58,9 +36,6 @@ export function createOpenAIGenerator(
       config.model || defaultModelForApiType(apiType) || DEFAULT_OPENAI_MODEL,
     stream: config.stream ?? true,
     initialFiles,
-    customTools,
-    customToolHandler,
-    providerToolNames: config.providerToolNames,
     ...(extras ?? {}),
   };
 

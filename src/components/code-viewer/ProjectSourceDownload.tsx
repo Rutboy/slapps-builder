@@ -13,7 +13,7 @@ export function ProjectSourceDownload({
   isGenerating,
   onDownloadSource,
 }: ProjectSourceDownloadProps) {
-  const t = useT().projectBuild;
+  const t = useT().projectDownload;
   const [sourceError, setSourceError] = useState("");
   return (
     <>

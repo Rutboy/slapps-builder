@@ -1,3 +1,4 @@
+import { localPorts } from "../scripts/local-ports.mjs";
 import { expect, test, type Page } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,14 +11,17 @@ const preview = (page: Page) =>
   page.frameLocator('iframe[title="Static preview"]');
 const mode = (page: Page, name: "Code" | "Preview") =>
   page.getByRole("button", { name, exact: true }).last();
+const { builderPort, runtimePort } = localPorts();
+const localOrigins = [
+  "http://localhost:" + builderPort,
+  "http://127.0.0.1:" + runtimePort,
+];
 const fixtureRoot = path.resolve("e2e/fixtures/static");
 
 test.beforeEach(async ({ context }) => {
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    return ["http://localhost:53193", "http://127.0.0.1:53194"].includes(
-      url.origin,
-    )
+    return localOrigins.includes(url.origin)
       ? route.continue()
       : route.abort("blockedbyclient");
   });
@@ -85,7 +89,7 @@ test("opens an editable three-file project and creates and deletes a file throug
   await mode(page, "Code").click();
   await expect(page.locator(".cm-content")).toContainText("Static app");
   await page.getByRole("button", { name: /new file/i }).click();
-  const name = page.getByPlaceholder("filename.tsx");
+  const name = page.getByPlaceholder("filename.js");
   await name.fill("note.json");
   await name.press("Enter");
   await expect(page.locator(".cm-content")).toHaveAttribute(
@@ -330,7 +334,6 @@ test("the existing agent reads manual edits, patches the same files, and creates
     settings.setState((state) => ({
       ai: {
         ...state.ai,
-        runtime: "api",
         apiType: "openai-compatible",
         model: "fixture-model",
         apiKey: "synthetic-only",
@@ -351,6 +354,23 @@ test("the existing agent reads manual edits, patches the same files, and creates
   let rounds = 0;
   await page.route("**/v1/chat/completions", async (route) => {
     const request = route.request().postDataJSON();
+    if (!request.tools) {
+      await route.fulfill({
+        json: {
+          id: "fixture-title",
+          object: "chat.completion",
+          model: "fixture-model",
+          choices: [
+            {
+              index: 0,
+              message: { role: "assistant", content: "Static fixture" },
+              finish_reason: "stop",
+            },
+          ],
+        },
+      });
+      return;
+    }
     const tools = request.tools
       .map((tool: { function: { name: string } }) => tool.function.name)
       .sort();
@@ -404,6 +424,21 @@ test("the existing agent reads manual edits, patches the same files, and creates
         expect(JSON.stringify(request.messages)).toContain(
           "Unsupported file in the static profile",
         );
+        response = tool("removed-tool", "manage_dependencies", {
+          package_json: "{}",
+        });
+        break;
+      case 4:
+        expect(JSON.stringify(request.messages)).toContain(
+          "not permitted by policy",
+        );
+        response = tool("new-file", "write_file", {
+          path: "notes/agent.json",
+          content: '{"saved":true}',
+        });
+        break;
+      case 5:
+        expect(JSON.stringify(request.messages)).toContain("notes/agent.json");
         response = tool("patch-heading", "patch_file", {
           path: "index.html",
           patches: [
@@ -439,7 +474,7 @@ test("the existing agent reads manual edits, patches the same files, and creates
     "color",
     "rgb(36, 75, 96)",
   );
-  expect(rounds).toBe(4);
+  expect(rounds).toBe(6);
   await page.getByRole("button", { name: "Open snapshot history" }).click();
   const history = page.getByRole("dialog", { name: "Snapshot History" });
   await expect(history.getByText("Update the heading only")).toBeVisible();
@@ -456,5 +491,145 @@ test("the existing agent reads manual edits, patches the same files, and creates
   await expect(preview(page).locator("body")).toHaveCSS(
     "color",
     "rgb(36, 75, 96)",
+  );
+});
+
+test("reopens a project written in the stage 1 IndexedDB format", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await page.evaluate(async () => {
+    const modulePath = "/src/store/conversation.ts";
+    const { flushConversationPersistence } = await import(modulePath);
+    await flushConversationPersistence();
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("localforage");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const id = "static-stage-01-fixture";
+      const record = {
+        id,
+        title: "Stage 1 fixture",
+        template: "static",
+        previewMode: "sandpack",
+        isProjectInitialized: true,
+        activeFile: "nested/message.js",
+        messages: [
+          { id: "original-message", role: "user", content: "Keep my history" },
+        ],
+        createdAt: 1,
+        updatedAt: 2,
+        files: {
+          "index.html":
+            '<h1 id="output">Loading</h1><script type="module" src="./nested/message.js"></script>',
+          "nested/message.js":
+            'document.querySelector("#output").textContent = "Restored Stage 1";',
+        },
+      };
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("keyvaluepairs", "readwrite");
+        tx.objectStore("keyvaluepairs").put(
+          JSON.stringify({
+            version: 7,
+            state: { activeId: id, conversations: { [id]: record } },
+          }),
+          "open-builder-conversations",
+        );
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  await page.reload();
+  await waitForAppReady(page);
+  await expect(
+    preview(page).getByRole("heading", { name: "Restored Stage 1" }),
+  ).toBeVisible();
+  await expect(page.getByText("Keep my history")).toBeVisible();
+  await mode(page, "Code").click();
+  await expect(page.locator(".cm-content")).toHaveAttribute(
+    "aria-label",
+    "nested/message.js",
+  );
+});
+
+test("offers a source ZIP for a saved framework project without starting its preview", async ({
+  page,
+}) => {
+  await openBuilder(page);
+  await page.evaluate(async () => {
+    const modulePath = "/src/store/conversation.ts";
+    const { useConversationStore, flushConversationPersistence } = await import(
+      modulePath
+    );
+    const store = useConversationStore.getState();
+    store.addConversation({
+      id: "framework-legacy-fixture",
+      title: "Legacy project",
+      template: "vite-react-ts",
+      previewMode: "sandpack",
+      files: { "package.json": "{}", "src/App.tsx": "export const app = 1;" },
+      messages: [],
+      createdAt: 1,
+      updatedAt: 1,
+      isProjectInitialized: true,
+    });
+    await flushConversationPersistence();
+  });
+  await page.reload();
+  await waitForAppReady(page);
+  await expect(
+    page.getByText(/requires an unsupported runtime or build/),
+  ).toBeVisible();
+  await expect(page.locator('iframe[title="Static preview"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Download project" }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download source" }).click();
+  const zip = await JSZip.loadAsync(
+    await readFile(await (await downloaded).path()),
+  );
+  expect(await zip.file("src/App.tsx")!.async("string")).toBe(
+    "export const app = 1;",
+  );
+});
+
+test("keeps two preview instances active while one publishes a fresh revision", async ({
+  page,
+  context,
+}) => {
+  await openBuilder(page);
+  const second = await context.newPage();
+  await openBuilder(second);
+  await expect(
+    preview(page).getByRole("button", { name: "Count: 0" }),
+  ).toBeVisible();
+  await preview(second).getByRole("button", { name: "Count: 0" }).click();
+  await page.getByRole("button", { name: "Reload preview" }).click();
+  await expect(
+    preview(page).getByRole("button", { name: "Count: 0" }),
+  ).toBeVisible();
+  await expect(
+    preview(second).getByRole("button", { name: "Count: 1" }),
+  ).toBeVisible();
+});
+
+test("opens the static workspace at a mobile browser width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBuilder(page);
+  await page.getByRole("button", { name: "Mobile", exact: true }).click();
+  await preview(page).getByRole("button", { name: "Count: 0" }).click();
+  await expect(
+    preview(page).getByRole("button", { name: "Count: 1" }),
+  ).toBeVisible();
+  await mode(page, "Code").click();
+  await expect(page.locator(".cm-content")).toHaveAttribute(
+    "aria-label",
+    "index.html",
   );
 });

@@ -5,11 +5,20 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TITLE, useConversationStore } from "../store/conversation";
 import { useSnapshotStore } from "../store/snapshot";
-import { useInteractiveStore } from "../store/interactive";
 import { useSettingsStore } from "../store/settings";
 import { useGenerator } from "./useGenerator";
 
-const generateSmartTitle = vi.hoisted(() => vi.fn());
+const { generateSmartTitle, hydrate, createGenerator } = vi.hoisted(() => ({
+  generateSmartTitle: vi.fn(),
+  hydrate: vi.fn(),
+  createGenerator: vi.fn(),
+}));
+vi.mock("../lib/attachments/store", async (load) => ({
+  ...(await load<typeof import("../lib/attachments/store")>()),
+  hydrateMessageAttachments: hydrate,
+  resolveAttachmentsForModel: async () => [],
+}));
+vi.mock("../lib/ai/client", () => ({ createOpenAIGenerator: createGenerator }));
 
 vi.mock("../lib/utils/smart-title", () => ({ generateSmartTitle }));
 
@@ -23,37 +32,46 @@ function deferred() {
 
 describe("useGenerator optimistic request lifecycle", () => {
   beforeEach(() => {
+    hydrate.mockReset().mockImplementation(async (messages) => messages);
+    createGenerator.mockReset().mockReturnValue({
+      retry: vi.fn(async () => ({
+        aborted: false,
+        maxIterationsReached: false,
+      })),
+      generate: vi.fn(async () => ({
+        aborted: false,
+        maxIterationsReached: false,
+      })),
+      abort: vi.fn(),
+      syncMessages: vi.fn(),
+      setSystemPromptSuffix: vi.fn(),
+    });
+    useSettingsStore.getState().setAI({
+      apiType: "openai-compatible",
+      apiKey: "test",
+      apiBaseUrl: "https://example.test/v1",
+      model: "test",
+    });
     generateSmartTitle.mockReset();
     generateSmartTitle.mockResolvedValue("First request title");
     useConversationStore.setState({
       conversations: {},
       activeId: null,
       _hasHydrated: true,
-      legacyPlanModeMigrated: true,
     });
-    useInteractiveStore.setState({ pending: [] });
     useSnapshotStore.setState({ snapshots: {}, _hasHydrated: true });
   });
 
   function renderGenerator() {
     const settingsState = useSettingsStore.getState();
-    const settings = {
-      ...settingsState.ai,
-      runtime: "api" as const,
-      apiKey: "",
-      apiBaseUrl: "",
-    };
+    const settings = settingsState.ai;
     return renderHook(() => {
       const [isGenerating, setIsGenerating] = useState(false);
       const generator = useGenerator({
         settings,
-        webSearchSettings: settingsState.webSearch,
-        assetSearchSettings: settingsState.assetSearch,
         setMessages: useConversationStore.getState().setMessages,
         setFiles: useConversationStore.getState().setFiles,
         setIsGenerating,
-        setTemplate: useConversationStore.getState().setTemplate,
-        restartSandpack: vi.fn(),
       });
       return { ...generator, isGenerating };
     });
@@ -74,14 +92,14 @@ describe("useGenerator optimistic request lifecycle", () => {
       .createSnapshot(id, `assistant-${assistant.id}`, { "index.html": "B" })!;
     state.setFiles({ "index.html": "C" });
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let generation!: Promise<void>;
     await act(async () => {
-      generation = hook.result.current.generate(
-        "Old pending request",
-        undefined,
-        { prepareRun: () => preparation.promise },
-      );
+      generation = hook.result.current.generate("Old pending request");
       await Promise.resolve();
     });
     act(() =>
@@ -106,15 +124,15 @@ describe("useGenerator optimistic request lifecycle", () => {
   it("shows the user message and loading before request preparation resolves", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let generation!: Promise<void>;
 
     await act(async () => {
-      generation = hook.result.current.generate("Build it", undefined, {
-        forcedSkillIds: ["review-code"],
-        designExpectedChangeModes: ["migrate"],
-        prepareRun: () => preparation.promise,
-      });
+      generation = hook.result.current.generate("Build it");
       await Promise.resolve();
     });
 
@@ -125,8 +143,6 @@ describe("useGenerator optimistic request lifecycle", () => {
       expect.objectContaining({
         role: "user",
         content: "Build it",
-        forcedSkillIds: ["review-code"],
-        metadata: { designExpectedChangeModes: ["migrate"] },
       }),
     ]);
 
@@ -144,17 +160,18 @@ describe("useGenerator optimistic request lifecycle", () => {
   it("keeps the optimistic message but prevents preparation from continuing after stop", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
-    const prepareRun = vi.fn(() => preparation.promise);
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let generation!: Promise<void>;
 
     await act(async () => {
-      generation = hook.result.current.generate("Build it", undefined, {
-        prepareRun,
-      });
+      generation = hook.result.current.generate("Build it");
       await Promise.resolve();
     });
-    expect(prepareRun).toHaveBeenCalledOnce();
+    expect(hydrate).toHaveBeenCalledOnce();
 
     act(() => hook.result.current.stop());
     expect(hook.result.current.isGenerating).toBe(false);
@@ -169,66 +186,26 @@ describe("useGenerator optimistic request lifecycle", () => {
     ).toEqual([expect.objectContaining({ role: "user", content: "Build it" })]);
   });
 
-  it("persists a Design change-mode policy resolved during preparation", async () => {
-    const conversationId = useConversationStore.getState().createConversation();
-    const hook = renderGenerator();
-    const runOptions: NonNullable<
-      Parameters<typeof hook.result.current.generate>[2]
-    > = {
-      prepareRun: async () => {
-        runOptions.designExpectedChangeModes = ["migrate"];
-      },
-    };
-
-    await act(async () => {
-      await hook.result.current.generate(
-        "Apply the selected system",
-        undefined,
-        runOptions,
-      );
-    });
-
-    expect(
-      useConversationStore.getState().conversations[conversationId].messages,
-    ).toEqual([
-      expect.objectContaining({
-        role: "user",
-        content: "Apply the selected system",
-        metadata: { designExpectedChangeModes: ["migrate"] },
-      }),
-    ]);
-  });
-
   it("withdraws the final visible user message through a hidden assistant tail", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let generation!: Promise<void>;
 
     await act(async () => {
-      generation = hook.result.current.generate(
-        "Refine this card",
-        [
-          {
-            id: "attachment-1",
-            type: "image",
-            name: "reference.png",
-            mimeType: "image/png",
-            size: 42,
-          },
-        ],
+      generation = hook.result.current.generate("Refine this card", [
         {
-          forcedSkillIds: ["art-direct-web"],
-          designSelection: {
-            protocolVersion: 2,
-            elementId: "hero-card",
-            label: "Hero card",
-            tagName: "section",
-            route: "/",
-          },
-          prepareRun: () => preparation.promise,
+          id: "attachment-1",
+          type: "image",
+          name: "reference.png",
+          mimeType: "image/png",
+          size: 42,
         },
-      );
+      ]);
       await Promise.resolve();
     });
 
@@ -258,8 +235,6 @@ describe("useGenerator optimistic request lifecycle", () => {
           size: 42,
         },
       ],
-      forcedSkillIds: ["art-direct-web"],
-      designSelection: expect.objectContaining({ elementId: "hero-card" }),
     });
     expect(hook.result.current.isGenerating).toBe(false);
     expect(
@@ -278,14 +253,16 @@ describe("useGenerator optimistic request lifecycle", () => {
   it("starts one smart-title call from the first submitted request", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let firstGeneration!: Promise<void>;
 
     await act(async () => {
       firstGeneration = hook.result.current.generate(
         "Build the analytics dashboard",
-        undefined,
-        { prepareRun: () => preparation.promise },
       );
       await Promise.resolve();
     });
@@ -319,6 +296,10 @@ describe("useGenerator optimistic request lifecycle", () => {
   it("does not apply a late smart title after withdrawing the first request", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     let resolveTitle!: (title: string) => void;
     generateSmartTitle.mockReturnValueOnce(
       new Promise<string>((resolve) => {
@@ -329,15 +310,10 @@ describe("useGenerator optimistic request lifecycle", () => {
     let generation!: Promise<void>;
 
     await act(async () => {
-      generation = hook.result.current.generate(
-        "Temporary request",
-        undefined,
-        {
-          prepareRun: () => preparation.promise,
-        },
-      );
+      generation = hook.result.current.generate("Temporary request");
       await Promise.resolve();
     });
+    await vi.waitFor(() => expect(generateSmartTitle).toHaveBeenCalledOnce());
     act(() => {
       hook.result.current.withdrawLastUserMessage();
     });
@@ -386,12 +362,14 @@ describe("useGenerator optimistic request lifecycle", () => {
   it("accepts supplements during preparation and retains them cancelled after Stop", async () => {
     const conversationId = useConversationStore.getState().createConversation();
     const preparation = deferred();
+    hydrate.mockImplementationOnce(async (messages) => {
+      await preparation.promise;
+      return messages;
+    });
     const hook = renderGenerator();
     let generation!: Promise<void>;
     await act(async () => {
-      generation = hook.result.current.generate("Build", undefined, {
-        prepareRun: () => preparation.promise,
-      });
+      generation = hook.result.current.generate("Build");
     });
     await act(async () => {
       expect(

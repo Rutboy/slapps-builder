@@ -22,8 +22,6 @@ function conversation(id: string, title = DEFAULT_TITLE): Conversation {
     title,
     messages: [],
     files: {},
-    template: "vite-react-ts",
-    previewMode: "sandpack",
     isProjectInitialized: false,
     createdAt: 1,
     updatedAt: 1,

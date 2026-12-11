@@ -12,21 +12,11 @@ import {
   Copy,
   Settings,
   Archive,
-  Activity,
   History,
 } from "lucide-react";
 import { ToolCallCard } from "./ToolCallCard";
-import { AgnesMediaResult, agnesToolNameForBlock } from "./AgnesMediaResult";
-import { PlanApprovalCard } from "./PlanApprovalCard";
-import {
-  AskUserAnswerSummary,
-  AskUserQuestionCard,
-} from "./AskUserQuestionCard";
 import { TooltipIconButton } from "../ui/tooltip-icon-button";
-import { SubagentCallCard } from "./SubagentCallCard";
-import { DesignReviewActivityBlock } from "./DesignReviewActivityBlock";
 import { useT } from "../../i18n";
-import { useInteractiveStore } from "../../store/interactive";
 import type {
   MergedMessage,
   TextBlock,
@@ -35,7 +25,6 @@ import type {
 } from "../../types";
 import { getAttachmentBlob } from "../../lib/attachments/store";
 import { LazyMarkdownContent } from "./LazyMarkdownContent";
-import { readAskUserAnswerSummary } from "../../lib/utils/tool-result";
 import {
   Collapsible,
   CollapsibleContent,
@@ -66,7 +55,6 @@ interface MessageBubbleProps {
   onRetry?: () => void;
   onOpenSettings?: () => void;
   onCompressContext?: () => void;
-  onHealthCheck?: () => void;
   /** Render the one-shot withdrawal affordance for the final genuine user
    *  message. The owner performs the atomic removal and draft restoration. */
   canWithdraw?: boolean;
@@ -115,7 +103,6 @@ export const MessageBubble = memo(function MessageBubble({
   onRetry,
   onOpenSettings,
   onCompressContext,
-  onHealthCheck,
   canWithdraw = false,
   onWithdraw,
   withdrawLabel = "Withdraw",
@@ -123,15 +110,6 @@ export const MessageBubble = memo(function MessageBubble({
   sourceAction,
 }: MessageBubbleProps) {
   const t = useT();
-  const pendingInteractions = useInteractiveStore((state) => state.pending);
-  if (message.reviewJobId) {
-    return (
-      <DesignReviewActivityBlock
-        reviewJobId={message.reviewJobId}
-        summary={message.reviewSummary}
-      />
-    );
-  }
   if (message.role === "user") {
     const textBlocks = message.blocks.filter(
       (b): b is TextBlock => b.type === "text",
@@ -142,29 +120,6 @@ export const MessageBubble = memo(function MessageBubble({
     const fileBlocks = message.blocks.filter(
       (b): b is FileBlock => b.type === "file",
     );
-
-    if (message.origin === "auto_qa" || message.origin === "design_auto_fix") {
-      return (
-        <div
-          role="status"
-          className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
-        >
-          <Activity size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-foreground">
-              {message.origin === "design_auto_fix"
-                ? t.chat.autoDesignFixActivity
-                : t.chat.autoQaActivity}
-            </p>
-            {textBlocks.length > 0 && (
-              <p className="mt-0.5 line-clamp-2 whitespace-normal [overflow-wrap:anywhere]">
-                {textBlocks.map((block) => block.content).join(" ")}
-              </p>
-            )}
-          </div>
-        </div>
-      );
-    }
 
     return (
       <div className="flex flex-col items-end gap-1">
@@ -274,59 +229,6 @@ export const MessageBubble = memo(function MessageBubble({
           );
         }
         if (block.type === "tool") {
-          if (agnesToolNameForBlock(block)) {
-            return <AgnesMediaResult key={block.id} block={block} />;
-          }
-          const pending = pendingInteractions.find(
-            (item) =>
-              item.toolCallId === block.toolCallId && item.kind === "question",
-          );
-          if (pending?.kind === "question") {
-            if (pending.presentation === "questionnaire") return null;
-            return (
-              <AskUserQuestionCard
-                key={block.id}
-                toolCallId={block.toolCallId}
-                questions={pending.questions}
-                presentation="approval"
-              />
-            );
-          }
-          if (block.toolName === "exit_plan_mode") {
-            return (
-              <PlanApprovalCard
-                key={block.id}
-                toolCallId={block.toolCallId}
-                plan={
-                  typeof block.rawArgs?.plan === "string"
-                    ? (block.rawArgs.plan as string)
-                    : ""
-                }
-                result={block.result}
-              />
-            );
-          }
-          if (block.toolName === "ask_user_question") {
-            const rawQuestions = Array.isArray(block.rawArgs?.questions)
-              ? block.rawArgs.questions
-              : [];
-            const headers = rawQuestions.map((question) =>
-              question &&
-              typeof question === "object" &&
-              typeof (question as { header?: unknown }).header === "string"
-                ? ((question as { header: string }).header ?? "")
-                : "",
-            );
-            const answers = readAskUserAnswerSummary(
-              block.toolOutput?.structuredContent,
-              block.result,
-              headers,
-            );
-            return <AskUserAnswerSummary key={block.id} answers={answers} />;
-          }
-          if (block.toolName === "dispatch_subagent") {
-            return <SubagentCallCard key={block.id} {...block} />;
-          }
           return <ToolCallCard key={block.id} {...block} />;
         }
         return null;
@@ -378,7 +280,6 @@ export const MessageBubble = memo(function MessageBubble({
                 onRetry={onRetry}
                 onOpenSettings={onOpenSettings}
                 onCompressContext={onCompressContext}
-                onHealthCheck={onHealthCheck}
               />
             )}
           </div>
@@ -392,13 +293,11 @@ function ErrorActions({
   onRetry,
   onOpenSettings,
   onCompressContext,
-  onHealthCheck,
 }: {
   message: MergedMessage;
   onRetry?: () => void;
   onOpenSettings?: () => void;
   onCompressContext?: () => void;
-  onHealthCheck?: () => void;
 }) {
   const t = useT();
   const kind = message.errorKind;
@@ -421,14 +320,6 @@ function ErrorActions({
         onClick={onCompressContext}
       />
     );
-  } else if (kind === "runtime_check" && onHealthCheck) {
-    action = (
-      <MessageActionButton
-        icon={Activity}
-        label={t.message.runHealthCheck}
-        onClick={onHealthCheck}
-      />
-    );
   } else if (retryable && onRetry) {
     action = (
       <MessageActionButton
@@ -439,17 +330,7 @@ function ErrorActions({
     );
   }
 
-  if (!message.localCliFailure && !action) return null;
-  return (
-    <>
-      {message.localCliFailure && (
-        <CopyDiagnosticIdButton
-          diagnosticId={message.localCliFailure.diagnosticId}
-        />
-      )}
-      {action}
-    </>
-  );
+  return action;
 }
 
 function MessageActionButton({
@@ -491,31 +372,6 @@ function CopyMessageButton({ text }: { text: string }) {
         <Copy className="w-3.5 h-3.5" />
       )}
       <span>{copied ? t.message.copied : t.message.copy}</span>
-    </button>
-  );
-}
-
-function CopyDiagnosticIdButton({ diagnosticId }: { diagnosticId: string }) {
-  const t = useT();
-  const [copied, copy] = useCopyToClipboard();
-
-  return (
-    <button
-      type="button"
-      onClick={() => copy(diagnosticId)}
-      aria-label={t.message.generationError.localCli.copyDiagnosticId}
-      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-    >
-      {copied ? (
-        <Check className="w-3.5 h-3.5" />
-      ) : (
-        <Copy className="w-3.5 h-3.5" />
-      )}
-      <span>
-        {copied
-          ? t.message.copied
-          : t.message.generationError.localCli.copyDiagnosticId}
-      </span>
     </button>
   );
 }

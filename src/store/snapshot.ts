@@ -132,24 +132,14 @@ function releaseSnapshotAssetCandidates(
   if (candidateRefs.size === 0) return;
   void Promise.all([
     import("./conversation"),
-    import("./project-templates"),
     import("../lib/project-assets/core"),
   ])
     .then(
-      ([
-        { useConversationStore },
-        { useProjectTemplateStore },
-        { releaseUnreferencedProjectAssetBlobs },
-      ]) =>
+      ([{ useConversationStore }, { releaseUnreferencedProjectAssetBlobs }]) =>
         releaseUnreferencedProjectAssetBlobs(candidateRefs, () => {
           const conversations = useConversationStore.getState();
           const snapshots = useSnapshotStore.getState();
-          const templates = useProjectTemplateStore.getState();
-          if (
-            !conversations._hasHydrated ||
-            !snapshots._hasHydrated ||
-            !templates._hasHydrated
-          ) {
+          if (!conversations._hasHydrated || !snapshots._hasHydrated) {
             return null;
           }
           return [
@@ -162,9 +152,6 @@ function releaseSnapshotAssetCandidates(
             ...Object.values(snapshots.snapshots)
               .flat()
               .map((snapshot) => snapshot.assets),
-            ...Object.values(templates.templates).map(
-              (template) => template.assets,
-            ),
           ];
         }),
     )
@@ -298,14 +285,7 @@ export const useSnapshotStore = create<SnapshotState>()(
           Object.keys(patches).length === 0 &&
           Object.keys(addedFiles).length === 0 &&
           deletedFiles.length === 0 &&
-          sameProjectAssets(prevAssets, currentAssets) &&
-          (!conversation ||
-            !chain.at(-1)?.projectState ||
-            (chain.at(-1)!.projectState!.template === conversation.template &&
-              chain.at(-1)!.projectState!.previewMode ===
-                conversation.previewMode &&
-              JSON.stringify(chain.at(-1)!.projectState!.designState) ===
-                JSON.stringify(conversation.designState)))
+          sameProjectAssets(prevAssets, currentAssets)
         ) {
           return;
         }
@@ -333,9 +313,6 @@ export const useSnapshotStore = create<SnapshotState>()(
           messageLinkVersion: 1,
           projectState: conversation
             ? {
-                template: conversation.template,
-                previewMode: conversation.previewMode,
-                designState: conversation.designState,
                 activeFile: conversation.activeFile,
                 isProjectInitialized: conversation.isProjectInitialized,
               }

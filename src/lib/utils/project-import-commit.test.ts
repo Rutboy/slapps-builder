@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useConversationStore } from "../../store/conversation";
 import { useSnapshotStore } from "../../store/snapshot";
 import { digestProjectSnapshot } from "../project-runtime/snapshot";
-import { assessProjectRuntime } from "../project-runtime/capabilities";
 import { stageProjectAsset } from "../project-assets/core";
 import { commitImportedProject } from "./project-import-commit";
 import type { StagedProjectImport } from "./project-import";
@@ -28,8 +27,6 @@ async function fixture(): Promise<StagedProjectImport> {
   return {
     name: "Imported project",
     files,
-    template: "static",
-    previewMode: "sandpack",
     activeFile: "index.html",
     report: {
       importedFiles: 1,
@@ -39,7 +36,6 @@ async function fixture(): Promise<StagedProjectImport> {
     },
     preflight: {
       digest: await digestProjectSnapshot(files),
-      capabilities: assessProjectRuntime(files),
     },
   };
 }
@@ -80,7 +76,6 @@ describe("locally checked project import commit", () => {
       title: project.name,
       files: project.files,
       messages: [],
-      previewMode: "sandpack",
     });
   });
 
@@ -105,23 +100,19 @@ describe("locally checked project import commit", () => {
     expect(useConversationStore.getState().conversations).toEqual({});
   });
 
-  it("imports unsupported source in code-only mode and recomputes untrusted preview metadata", async () => {
+  it("rejects unsupported source while retaining the current project", async () => {
+    const store = useConversationStore.getState();
+    const id = store.createConversation();
+    const before = useConversationStore.getState().conversations[id];
     const project = await fixture();
-    project.files["package.json"] = JSON.stringify({
-      devDependencies: { vite: "8.2.2" },
-      scripts: { dev: "vite" },
-    });
-    project.template = "react";
+    project.files["package.json"] = "{}";
     project.preflight.digest = await digestProjectSnapshot(project.files);
-    expect(
-      await commitImportedProject(project, { isCurrent: () => true }),
-    ).toEqual({ ok: true });
-    const state = useConversationStore.getState();
-    expect(state.conversations[state.activeId!]).toMatchObject({
-      files: project.files,
-      template: "vite",
-      previewMode: "code-only",
+    const result = await commitImportedProject(project, {
+      isCurrent: () => true,
     });
+    expect(result.ok).toBe(false);
+    expect(useConversationStore.getState().activeId).toBe(id);
+    expect(useConversationStore.getState().conversations[id]).toEqual(before);
   });
 
   it("validates unsafe paths and resource bytes even with a matching snapshot digest", async () => {

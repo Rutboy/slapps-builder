@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { useState } from "react";
 import type { PreviewView, ProjectAssets, ProjectFiles } from "../types";
 import type { ProjectFileChangeGuard } from "../lib/utils/project-file-change";
@@ -17,7 +18,7 @@ interface CodeViewerProps {
   onMoveFile: (path: string, folder: string) => void;
   onDeleteFile: (path: string) => void;
   defaultPreviewView?: PreviewView;
-  sandpackKey: number;
+  previewRevision: number;
   onReloadPreview: () => void;
   isGenerating?: boolean;
 }
@@ -54,14 +55,17 @@ export function StaticCodeViewer({
   onMoveFile,
   onDeleteFile,
   defaultPreviewView,
-  sandpackKey,
+  previewRevision,
   onReloadPreview,
   isGenerating,
 }: CodeViewerProps) {
   const assets = useConversationStore(
     (state) => state.conversations[conversationId]?.assets ?? emptyAssets,
   );
-  const [view, setView] = useState<ViewMode>("preview");
+  const t = useT();
+  const unsupported = staticProjectError(files);
+  const [selectedView, setView] = useState<ViewMode>("preview");
+  const view = unsupported ? "code" : selectedView;
   const [size, setSize] = useState<DeviceSize>(defaultPreviewView ?? "desktop");
   const [fileError, setFileError] = useState<string>();
   const content = files[currentFile];
@@ -70,12 +74,13 @@ export function StaticCodeViewer({
   );
   const readOnly =
     Boolean(isGenerating) ||
+    Boolean(unsupported) ||
     managedAsset ||
     isSensitiveProjectPath(currentFile) ||
     (content !== undefined && hasSensitiveProjectFileContent(content));
 
   function renameOrMove(from: string, to: string, move: boolean) {
-    if (isGenerating) return;
+    if (isGenerating || unsupported) return;
     const updated = move
       ? applyProjectFileMove(files, from, to)
       : applyProjectFileRename(files, from, to);
@@ -93,6 +98,7 @@ export function StaticCodeViewer({
       <ViewToolbar
         viewMode={view}
         onViewModeChange={setView}
+        previewEnabled={!unsupported}
         deviceSize={size}
         onDeviceSizeChange={setSize}
         files={files}
@@ -100,6 +106,11 @@ export function StaticCodeViewer({
         onReloadPreview={onReloadPreview}
         isGenerating={isGenerating}
       />
+      {unsupported && (
+        <p role="status" className="p-2 text-sm text-muted-foreground">
+          {t.toolbar.unsupportedProject}
+        </p>
+      )}
       {view === "code" && fileError && (
         <p role="alert" className="p-2 text-sm text-destructive">
           {fileError}
@@ -114,7 +125,13 @@ export function StaticCodeViewer({
           className="mx-auto flex h-full flex-col"
           style={{ maxWidth: viewportWidths[size] }}
         >
-          <StaticPreview files={files} assets={assets} revision={sandpackKey} />
+          {!unsupported && (
+            <StaticPreview
+              files={files}
+              assets={assets}
+              revision={previewRevision}
+            />
+          )}
         </div>
       </div>
       {view === "code" && (
@@ -123,7 +140,7 @@ export function StaticCodeViewer({
             <ProjectAssetList
               assets={assets}
               onRemove={
-                isGenerating
+                isGenerating || unsupported
                   ? undefined
                   : (path) =>
                       useConversationStore
@@ -145,7 +162,7 @@ export function StaticCodeViewer({
                 onFileSelect(path);
               }}
               onCreateFile={(path) => {
-                if (isGenerating || path in files) return;
+                if (isGenerating || unsupported || path in files) return;
                 if (!isStaticSource(path)) {
                   setFileError(
                     `Unsupported file in the static profile: ${path}`,
@@ -163,6 +180,7 @@ export function StaticCodeViewer({
               onCreateFolder={(path) => {
                 if (
                   !isGenerating &&
+                  !unsupported &&
                   isStaticSource(`${path}/_.txt`) &&
                   !(`${path}/` in files)
                 )
@@ -170,7 +188,7 @@ export function StaticCodeViewer({
               }}
               onRenameFile={(from, to) => renameOrMove(from, to, false)}
               onDeleteFile={(path) => {
-                if (isGenerating) return;
+                if (isGenerating || unsupported) return;
                 setFileError(
                   path === "index.html"
                     ? "The static profile requires a root index.html."

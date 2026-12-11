@@ -10,12 +10,6 @@ export const IMAGE_COMPRESSION_MAX_QUALITY = 1;
 export interface SystemSettings {
   language: Language;
   theme: Theme;
-  reverseProxy: boolean;
-  reverseProxyAllowedHosts: string;
-  planModeEnabled: boolean;
-  autoQaEnabled: boolean;
-  developerSkillScriptsEnabled: boolean;
-  permissionBrokerBypassEnabled: boolean;
   customSystemPrompt: string;
   imageCompressionEnabled: boolean;
   imageCompressionQuality: number;
@@ -24,12 +18,6 @@ export interface SystemSettings {
 export const systemDefaults: SystemSettings = {
   language: "system",
   theme: "system",
-  reverseProxy: false,
-  reverseProxyAllowedHosts: "",
-  planModeEnabled: false,
-  autoQaEnabled: false,
-  developerSkillScriptsEnabled: false,
-  permissionBrokerBypassEnabled: false,
   customSystemPrompt: "",
   imageCompressionEnabled: true,
   imageCompressionQuality: IMAGE_COMPRESSION_DEFAULT_QUALITY,
@@ -43,7 +31,12 @@ export function normalizeSystemSettings(
     imageCompressionQuality?: unknown;
   };
   return {
-    ...settings,
+    language: settings.language,
+    theme: settings.theme,
+    customSystemPrompt:
+      typeof settings.customSystemPrompt === "string"
+        ? settings.customSystemPrompt
+        : systemDefaults.customSystemPrompt,
     imageCompressionEnabled:
       typeof candidate.imageCompressionEnabled === "boolean"
         ? candidate.imageCompressionEnabled
@@ -61,7 +54,6 @@ export function normalizeSystemSettings(
 export interface SystemSlice {
   system: SystemSettings;
   setSystem: (settings: SystemSettings) => void;
-  setPlanMode: (enabled: boolean) => void;
 }
 
 export const createSystemSlice: StateCreator<
@@ -72,11 +64,4 @@ export const createSystemSlice: StateCreator<
 > = (set) => ({
   system: systemDefaults,
   setSystem: (settings) => set({ system: normalizeSystemSettings(settings) }),
-  setPlanMode: (enabled) =>
-    set((state) => ({
-      system: {
-        ...state.system,
-        planModeEnabled: enabled,
-      },
-    })),
 });

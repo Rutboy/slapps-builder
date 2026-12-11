@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
-
 import { useState, type PropsWithChildren } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
 import { aiDefaults } from "../../store/settings/ai";
-import { assetSearchDefaults } from "../../store/settings/asset-search";
 import { systemDefaults } from "../../store/settings/system";
-import { webSearchDefaults } from "../../store/settings/web-search";
+
 import { SettingsDialog } from "./SettingsDialog";
 
 function TestShell({ children }: PropsWithChildren) {
@@ -32,10 +30,6 @@ function renderSettings(
         onClose={onClose}
         settings={buildSettings()}
         onSave={onSave}
-        webSearchSettings={webSearchDefaults}
-        onSaveWebSearch={vi.fn()}
-        assetSearchSettings={assetSearchDefaults}
-        onSaveAssetSearch={vi.fn()}
         systemSettings={systemDefaults}
         onSaveSystem={onSaveSystem}
         {...props}
@@ -144,10 +138,6 @@ describe("SettingsDialog UI recovery", () => {
                   model: "test-model",
                 })}
                 onSave={vi.fn()}
-                webSearchSettings={webSearchDefaults}
-                onSaveWebSearch={vi.fn()}
-                assetSearchSettings={assetSearchDefaults}
-                onSaveAssetSearch={vi.fn()}
                 systemSettings={systemDefaults}
                 onSaveSystem={vi.fn()}
               />
@@ -202,10 +192,6 @@ describe("SettingsDialog UI recovery", () => {
                 model: "test-model",
               })}
               onSave={vi.fn()}
-              webSearchSettings={webSearchDefaults}
-              onSaveWebSearch={vi.fn()}
-              assetSearchSettings={assetSearchDefaults}
-              onSaveAssetSearch={vi.fn()}
               systemSettings={systemDefaults}
               onSaveSystem={vi.fn()}
             />

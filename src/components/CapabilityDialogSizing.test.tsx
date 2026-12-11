@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { McpPanel } from "./mcp/McpPanel";
-import { SkillsPanel } from "./skills/SkillsPanel";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   Dialog,
   DialogBody,
@@ -12,52 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog";
-import { useMcpStore } from "../store/mcp";
 import { useSettingsStore } from "../store/settings";
-import { useSkillsStore } from "../store/skills";
 
 describe("capability dialog sizing", () => {
   beforeEach(() => {
     useSettingsStore.setState((state) => ({
       system: { ...state.system, language: "en" },
     }));
-    useSkillsStore.setState({ skills: {}, _hasHydrated: true });
-    useMcpStore.setState({
-      servers: {},
-      runtime: {},
-      globalEnabled: true,
-      _hasHydrated: true,
-    });
-  });
-
-  it("limits the Skills dialog to 576px", () => {
-    render(<SkillsPanel open onClose={vi.fn()} />);
-
-    expect(screen.getByRole("dialog")).toHaveClass("sm:max-w-xl");
-  });
-
-  it("keeps the Skills catalog in one scrollable body", () => {
-    render(<SkillsPanel open onClose={vi.fn()} />);
-
-    const dialog = screen.getByRole("dialog");
-    const body = dialog.querySelector<HTMLElement>('[data-slot="dialog-body"]');
-    expect(dialog).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-hidden");
-    expect(dialog.querySelector('[data-slot="dialog-header"]')).toHaveClass(
-      "shrink-0",
-    );
-    expect(dialog.querySelectorAll('[data-slot="dialog-body"]')).toHaveLength(
-      1,
-    );
-    expect(body).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
-    expect(body?.querySelectorAll('[class*="overflow-y-auto"]')).toHaveLength(
-      0,
-    );
-  });
-
-  it("limits the MCP dialog to 576px", () => {
-    render(<McpPanel open onClose={vi.fn()} platform="web" />);
-
-    expect(screen.getByRole("dialog")).toHaveClass("sm:max-w-xl");
   });
 
   it("provides a viewport-safe frame with one scrollable body", () => {

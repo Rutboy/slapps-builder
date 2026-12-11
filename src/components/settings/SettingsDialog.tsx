@@ -6,12 +6,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import type {
-  AISettings,
-  WebSearchSettings,
-  AssetSearchSettings,
-  SystemSettings,
-} from "../../store/settings";
+import type { AISettings, SystemSettings } from "../../store/settings";
 import {
   Dialog,
   DialogContent,
@@ -23,9 +18,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useT } from "../../i18n";
-import { useSettingsStore } from "../../store/settings";
 import { ModelTab } from "./tabs/ModelTab";
-import { SearchServicesTab } from "./tabs/SearchServicesTab";
 import { SystemTab } from "./tabs/SystemTab";
 import { StorageTab } from "./tabs/StorageTab";
 import {
@@ -39,13 +32,8 @@ interface SettingsDialogProps {
   onClose: () => void;
   settings: AISettings;
   onSave: (settings: AISettings) => void;
-  webSearchSettings: WebSearchSettings;
-  onSaveWebSearch: (settings: WebSearchSettings) => void;
-  assetSearchSettings: AssetSearchSettings;
-  onSaveAssetSearch: (settings: AssetSearchSettings) => void;
   systemSettings: SystemSettings;
   onSaveSystem: (settings: SystemSettings) => void;
-  runtimeChangeLocked?: boolean;
 }
 
 export type ModelFieldErrors = Partial<
@@ -63,7 +51,6 @@ export function validateAISettingsDraft(
   },
 ): ModelFieldErrors {
   const errors: ModelFieldErrors = {};
-  if (settings.runtime === "localCli") return errors;
   if (!settings.apiKey.trim()) errors.apiKey = messages.apiKeyRequired;
 
   const rawUrl = settings.apiBaseUrl.trim();
@@ -89,30 +76,12 @@ export function validateAISettingsDraft(
 }
 
 function areAISettingsEqual(left: AISettings, right: AISettings): boolean {
-  if (
-    left.runtime !== right.runtime ||
-    left.apiType !== right.apiType ||
-    left.apiKey !== right.apiKey ||
-    left.apiBaseUrl !== right.apiBaseUrl ||
-    left.model !== right.model ||
-    left.localAgent.provider !== right.localAgent.provider
-  ) {
-    return false;
-  }
-
-  type Provider = keyof AISettings["localAgent"]["preferences"];
-  const providers = new Set<Provider>([
-    ...(Object.keys(left.localAgent.preferences) as Provider[]),
-    ...(Object.keys(right.localAgent.preferences) as Provider[]),
-  ]);
-  return [...providers].every((provider) => {
-    const leftPreference = left.localAgent.preferences[provider];
-    const rightPreference = right.localAgent.preferences[provider];
-    return (
-      leftPreference?.model === rightPreference?.model &&
-      leftPreference?.effort === rightPreference?.effort
-    );
-  });
+  return (
+    left.apiType === right.apiType &&
+    left.apiKey === right.apiKey &&
+    left.apiBaseUrl === right.apiBaseUrl &&
+    left.model === right.model
+  );
 }
 
 export function SettingsDialog({
@@ -120,13 +89,8 @@ export function SettingsDialog({
   onClose,
   settings,
   onSave,
-  webSearchSettings,
-  onSaveWebSearch,
-  assetSearchSettings,
-  onSaveAssetSearch,
   systemSettings,
   onSaveSystem,
-  runtimeChangeLocked = false,
 }: SettingsDialogProps) {
   const t = useT();
 
@@ -184,30 +148,13 @@ export function SettingsDialog({
     };
   }, [isOpen, restoreOpenerFocus]);
 
-  const [formData, setFormData] = useState<AISettings>(() =>
-    import.meta.env.MODE === "static"
-      ? { ...settings, runtime: "api" }
-      : settings,
-  );
-  const [webSearchForm, setWebSearchForm] =
-    useState<WebSearchSettings>(webSearchSettings);
-  const [assetSearchForm, setAssetSearchForm] =
-    useState<AssetSearchSettings>(assetSearchSettings);
+  const [formData, setFormData] = useState(settings);
   const [systemForm, setSystemForm] = useState<SystemSettings>(systemSettings);
   const [imageCompressionQualityDraft, setImageCompressionQualityDraft] =
     useState(() => String(systemSettings.imageCompressionQuality));
   const [showValidation, setShowValidation] = useState(false);
   const [activeTab, setActiveTab] = useState("model");
   const focusModelFieldRef = useRef<keyof ModelFieldErrors | null>(null);
-  const localCliObservation = useSettingsStore(
-    (state) =>
-      state.localCliObservationCache.providers[formData.localAgent.provider],
-  );
-  const localNativeSearchAvailable =
-    formData.runtime === "localCli" &&
-    localCliObservation?.status !== "unavailable" &&
-    localCliObservation?.capabilities.nativeSearch === true;
-
   const modelErrors = useMemo(
     () => validateAISettingsDraft(formData, t.settings.validation),
     [formData, t.settings.validation],
@@ -232,13 +179,7 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    setFormData(
-      import.meta.env.MODE === "static"
-        ? { ...settings, runtime: "api" }
-        : settings,
-    );
-    setWebSearchForm(webSearchSettings);
-    setAssetSearchForm(assetSearchSettings);
+    setFormData(settings);
     setSystemForm(systemSettings);
     setImageCompressionQualityDraft(
       String(systemSettings.imageCompressionQuality),
@@ -246,13 +187,7 @@ export function SettingsDialog({
     setShowValidation(false);
     setActiveTab("model");
     focusModelFieldRef.current = null;
-  }, [
-    isOpen,
-    settings,
-    webSearchSettings,
-    assetSearchSettings,
-    systemSettings,
-  ]);
+  }, [isOpen, settings, systemSettings]);
 
   useEffect(() => {
     if (!showValidation || activeTab !== "model") return;
@@ -286,17 +221,7 @@ export function SettingsDialog({
       return;
     }
     if (modelDraftChanged) onSave(formData);
-    onSaveWebSearch(webSearchForm);
-    onSaveAssetSearch(assetSearchForm);
-    onSaveSystem(
-      runtimeChangeLocked
-        ? {
-            ...systemForm,
-            permissionBrokerBypassEnabled:
-              systemSettings.permissionBrokerBypassEnabled,
-          }
-        : systemForm,
-    );
+    onSaveSystem(systemForm);
     onClose();
   };
 
@@ -322,14 +247,6 @@ export function SettingsDialog({
             >
               {t.settings.tabs.model}
             </TabsTrigger>
-            {import.meta.env.MODE !== "static" && (
-              <TabsTrigger
-                value="search"
-                className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
-              >
-                {t.settings.tabs.search}
-              </TabsTrigger>
-            )}
             <TabsTrigger
               value="storage"
               className="min-w-fit px-1.5 text-xs sm:min-w-0 sm:px-2 sm:text-sm"
@@ -355,19 +272,6 @@ export function SettingsDialog({
               formData={formData}
               setFormData={setFormData}
               errors={showValidation ? modelErrorsForSave : {}}
-              runtimeChangeLocked={runtimeChangeLocked}
-            />
-          </SettingsTabContent>
-
-          <SettingsTabContent value="search">
-            <SearchServicesTab
-              webSearchForm={webSearchForm}
-              setWebSearchForm={setWebSearchForm}
-              assetSearchForm={assetSearchForm}
-              setAssetSearchForm={setAssetSearchForm}
-              apiType={formData.apiType}
-              runtime={formData.runtime}
-              localNativeSearchAvailable={localNativeSearchAvailable}
             />
           </SettingsTabContent>
 
@@ -384,8 +288,6 @@ export function SettingsDialog({
               form={systemForm}
               setForm={setSystemForm}
               customSystemPromptError={customSystemPromptError}
-              runtimeChangeLocked={runtimeChangeLocked}
-              fullPermissionsLabels={t.settings.fullPermissions}
               imageCompressionQualityDraft={imageCompressionQualityDraft}
               onImageCompressionQualityDraftChange={
                 setImageCompressionQualityDraft

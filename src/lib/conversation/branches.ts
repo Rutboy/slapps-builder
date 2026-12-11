@@ -43,10 +43,7 @@ export function branchState(
     messages: conversation.messages,
     files: conversation.files,
     assets: conversation.assets,
-    template: conversation.template,
-    previewMode: conversation.previewMode,
     isProjectInitialized: conversation.isProjectInitialized,
-    designState: conversation.designState,
     activeFile: conversation.activeFile,
     compressedContext: conversation.compressedContext,
   };
@@ -173,9 +170,7 @@ export function reconcileConversation(
         (message, index) => message !== previous.messages[index],
       ) ||
       !sameRecord(next.files, previous.files) ||
-      !sameRecord(next.assets, previous.assets) ||
-      next.template !== previous.template ||
-      next.designState !== previous.designState)
+      !sameRecord(next.assets, previous.assets))
   ) {
     const fork = writableConversation(previous);
     current = {
@@ -185,7 +180,6 @@ export function reconcileConversation(
       checkout: undefined,
       checkoutEpoch: fork.checkoutEpoch,
       compressedContext: undefined,
-      localAgentSessions: undefined,
       pendingUserInstructions: [],
     };
   }

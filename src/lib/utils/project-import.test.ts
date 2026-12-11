@@ -6,7 +6,6 @@ import { useSettingsStore } from "../../store/settings";
 import { digestProjectSnapshot } from "../project-runtime/snapshot";
 import {
   PROJECT_IMPORT_LIMITS,
-  inferProjectPreview,
   stageProjectFromDirectoryHandle,
   stageProjectFromFileList,
   stageProjectFromZip,
@@ -127,8 +126,6 @@ describe("project import staging", () => {
     ]);
 
     expect(staged.name).toBe("demo");
-    expect(staged.template).toBe("vite-react-ts");
-    expect(staged.previewMode).toBe("sandpack");
     expect(Object.keys(staged.files).sort()).toEqual([
       ".env.example",
       ".gitignore",
@@ -154,7 +151,6 @@ describe("project import staging", () => {
     expect(staged.preflight.digest).toBe(
       await digestProjectSnapshot(staged.files, staged.assets),
     );
-    expect(staged.preflight.capabilities.preview.supported).toBe(true);
   });
 
   it("finishes local checks for unsupported source without compiling it", async () => {
@@ -168,11 +164,7 @@ describe("project import staging", () => {
         }),
       ),
     ]);
-    expect(staged.previewMode).toBe("code-only");
-    expect(staged.preflight.capabilities.preview).toMatchObject({
-      supported: false,
-      reason: expect.stringContaining("Vite 8.2.2"),
-    });
+    expect(staged.files["package.json"]).toContain("vite");
   });
 
   it("stops reading later files when staging is cancelled", async () => {
@@ -233,7 +225,6 @@ describe("project import staging", () => {
     const staged = await stageProjectFromDirectoryHandle(root);
 
     expect(staged.files).toEqual({ "index.html": "<main />" });
-    expect(staged.template).toBe("static");
     expect(staged.assets).toHaveLength(1);
     expect(staged.report.skipped.ignored).toBe(1);
     expect(dependencyGetFile).not.toHaveBeenCalled();
@@ -398,64 +389,5 @@ describe("project import staging", () => {
       ]),
     ).rejects.toThrow(/too large/i);
     expect(arrayBuffer).not.toHaveBeenCalled();
-  });
-});
-
-describe("project preview inference", () => {
-  it.each([
-    [{ dependencies: { next: "15.0.0" } }, {}, "nextjs"],
-    [{ dependencies: { astro: "5.0.0" } }, {}, "astro"],
-    [{ dependencies: { "@angular/core": "19.0.0" } }, {}, "angular"],
-    [{ dependencies: { "solid-js": "1.0.0" } }, {}, "solid"],
-    [
-      { dependencies: { svelte: "5.0.0" }, devDependencies: { vite: "4.2.0" } },
-      { "src/main.ts": "" },
-      "vite-svelte-ts",
-    ],
-    [
-      { dependencies: { vue: "3.0.0" }, devDependencies: { vite: "4.2.0" } },
-      { "src/main.ts": "" },
-      "vite-vue-ts",
-    ],
-    [
-      {
-        dependencies: { preact: "10.0.0" },
-        devDependencies: { vite: "4.2.0" },
-      },
-      { "src/main.tsx": "" },
-      "vite-preact-ts",
-    ],
-    [
-      { dependencies: { react: "19.0.0" }, devDependencies: { vite: "4.2.0" } },
-      { "src/main.tsx": "" },
-      "vite-react-ts",
-    ],
-    [{ devDependencies: { vite: "4.2.0" } }, {}, "vite"],
-    [{ main: "index.js" }, { "index.js": "" }, "node"],
-  ])(
-    "detects a supported Sandpack stack with a runnable entry as %s",
-    (packageJson, files, template) => {
-      expect(
-        inferProjectPreview({
-          "package.json": JSON.stringify({
-            scripts: { dev: "preview" },
-            ...packageJson,
-          }),
-          "index.html": "<main />",
-          ...files,
-        }),
-      ).toEqual({ template, previewMode: "sandpack" });
-    },
-  );
-
-  it("detects static projects and falls back to code-only when unknown", () => {
-    expect(inferProjectPreview({ "index.html": "<main />" })).toEqual({
-      template: "static",
-      previewMode: "sandpack",
-    });
-    expect(inferProjectPreview({ "README.md": "notes" })).toEqual({
-      template: "static",
-      previewMode: "code-only",
-    });
   });
 });

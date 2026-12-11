@@ -4,9 +4,6 @@ import {
   isSensitiveProjectPath,
 } from "./utils/project-file-policy";
 
-export const staticProfile = import.meta.env.MODE === "static";
-export const staticRuntimeOrigin = "http://127.0.0.1:53194";
-
 export const staticStarterFiles: ProjectFiles = {
   "index.html": `<!doctype html>
 <html lang="en">
@@ -31,29 +28,6 @@ button.addEventListener("click", () => {
 });
 `,
 };
-
-const staticTools = new Set([
-  "list_files",
-  "read_files",
-  "write_file",
-  "patch_file",
-  "search_in_files",
-  "delete_file",
-  "rename_file",
-  "move_file",
-]);
-
-export function selectStaticTools<T>(
-  tools: Record<string, T>,
-): Record<string, T> {
-  return Object.fromEntries(
-    Object.entries(tools).filter(([name]) => isStaticTool(name)),
-  );
-}
-
-export function isStaticTool(name: string): boolean {
-  return staticTools.has(name);
-}
 
 function isStaticPath(path: string): boolean {
   if (!path || path.length > 240 || /[\\%:?#\p{Cc}]/u.test(path)) return false;

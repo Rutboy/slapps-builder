@@ -5,15 +5,11 @@ import {
   readProjectAssetBytes,
 } from "../../lib/project-assets/core";
 import { projectFilesForPreview } from "../../lib/utils/project-file-policy";
-import {
-  isStaticSource,
-  staticProjectError,
-  staticRuntimeOrigin,
-} from "../../lib/static-profile";
+import { isStaticSource, staticProjectError } from "../../lib/static-profile";
 
 const snapshotId = /^[a-f0-9-]{36}$/;
 
-function StaticFrame({ id }: { id: string }) {
+function StaticFrame({ url, id }: { url: string; id: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [errors, setErrors] = useState<string[]>([]);
   useEffect(() => {
@@ -48,7 +44,7 @@ function StaticFrame({ id }: { id: string }) {
         ref={frame}
         title="Static preview"
         className="min-h-0 w-full flex-1 border-0 bg-white"
-        src={`${staticRuntimeOrigin}/snapshots/${id}/index.html`}
+        src={url}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
       />
@@ -80,7 +76,7 @@ export function StaticPreview({
 }) {
   const unsupported = staticProjectError(files);
   const [viewer] = useState(() => crypto.randomUUID());
-  const [id, setId] = useState<string>();
+  const [snapshot, setSnapshot] = useState<{ id: string; url: string }>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -88,6 +84,17 @@ export function StaticPreview({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
+        const configuration = await fetch("/runtime-config.json", {
+          signal: controller.signal,
+          credentials: "same-origin",
+        });
+        if (!configuration.ok)
+          throw new Error("Static Runtime configuration is unavailable.");
+        const { port } = await configuration.json();
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          throw new Error("Invalid Static Runtime port.");
+        }
+        const origin = "http://127.0.0.1:" + port;
         const projected = Object.entries(projectFilesForPreview(files)).filter(
           ([path]) => isStaticSource(path),
         );
@@ -104,7 +111,7 @@ export function StaticPreview({
             ] as const;
           }),
         );
-        const response = await fetch(`${staticRuntimeOrigin}/snapshots`, {
+        const response = await fetch(`${origin}/snapshots`, {
           method: "POST",
           credentials: "omit",
           headers: { "Content-Type": "application/json" },
@@ -123,11 +130,11 @@ export function StaticPreview({
           throw new Error("Invalid static runtime response.");
         if (!controller.signal.aborted) {
           setError(undefined);
-          setId(id);
+          setSnapshot({ id, url: origin + "/snapshots/" + id + "/index.html" });
         }
       } catch (reason) {
         if (!controller.signal.aborted) {
-          setId(undefined);
+          setSnapshot(undefined);
           setError(reason instanceof Error ? reason.message : String(reason));
         }
       }
@@ -145,11 +152,11 @@ export function StaticPreview({
         {problem}
       </p>
     );
-  if (!id)
+  if (!snapshot)
     return (
       <p role="status" className="p-4 text-sm">
         Preparing static preview…
       </p>
     );
-  return <StaticFrame key={id} id={id} />;
+  return <StaticFrame key={snapshot.id} {...snapshot} />;
 }

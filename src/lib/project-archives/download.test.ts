@@ -18,23 +18,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("project ZIP download", () => {
-  it("saves PNG pixels with PNG filters and preserves their bytes", async () => {
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    native.save.mockResolvedValue("/selected/page.png");
-    const bytes = new Uint8Array([137, 80, 78, 71, 0, 255]);
-    await expect(
-      saveBlob({ arrayBuffer: async () => bytes.buffer } as Blob, "page.png", {
-        mimeType: "image/png",
-        extension: "png",
-        description: "PNG",
-      }),
-    ).resolves.toBe(true);
-    expect(native.save).toHaveBeenCalledWith({
-      defaultPath: "page.png",
-      filters: [{ name: "PNG", extensions: ["png"] }],
-    });
-    expect(native.writeFile).toHaveBeenCalledWith("/selected/page.png", bytes);
-  });
   it("downloads PNG with its own MIME type and releases its URL", async () => {
     vi.useFakeTimers();
     const createObjectURL = vi.fn((_blob: Blob) => "blob:png");
@@ -54,31 +37,6 @@ describe("project ZIP download", () => {
     expect(createObjectURL.mock.calls[0][0].type).toBe("image/png");
     await vi.runAllTimersAsync();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:png");
-  });
-  it("passes the ZIP filename and exact binary bytes through the desktop save dialog", async () => {
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    native.save.mockResolvedValue("/selected/project-version.zip");
-    const bytes = new Uint8Array([80, 75, 0, 255]);
-    const blob = { arrayBuffer: async () => bytes.buffer } as Blob;
-    await expect(saveProjectArchive(blob, "project-version.zip")).resolves.toBe(
-      true,
-    );
-    expect(native.save).toHaveBeenCalledWith({
-      defaultPath: "project-version.zip",
-      filters: [{ name: "ZIP", extensions: ["zip"] }],
-    });
-    expect(native.writeFile).toHaveBeenCalledWith(
-      "/selected/project-version.zip",
-      bytes,
-    );
-  });
-  it("does not write anything when the desktop save dialog is cancelled", async () => {
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    native.save.mockResolvedValue(null);
-    await expect(saveProjectArchive(new Blob(), "project.zip")).resolves.toBe(
-      false,
-    );
-    expect(native.writeFile).not.toHaveBeenCalled();
   });
   it("uses an explicit .zip browser download name and releases its object URL", async () => {
     vi.useFakeTimers();
@@ -137,22 +95,6 @@ describe("project ZIP download", () => {
       }),
     ).resolves.toBe(false);
     expect(click).not.toHaveBeenCalled();
-  });
-
-  it("does not write a stale ZIP after the native save picker returns", async () => {
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    const controller = new AbortController();
-    native.save.mockImplementation(async () => {
-      controller.abort();
-      return "/selected/website123.zip";
-    });
-    const blob = {
-      arrayBuffer: async () => new Uint8Array([80, 75]).buffer,
-    } as Blob;
-    await expect(
-      saveProjectArchive(blob, "website123.zip", { signal: controller.signal }),
-    ).rejects.toMatchObject({ name: "AbortError" });
-    expect(native.writeFile).not.toHaveBeenCalled();
   });
 
   it("aborts an unfinished browser write after the target becomes stale", async () => {

@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
 import { useConversationStore } from "../../store/conversation";
-import { useDesignSelectionStore } from "../../store/design-selection";
 import { useSettingsStore } from "../../store/settings";
-import { useSkillsStore } from "../../store/skills";
+
 import { ChatInput } from "./ChatInput";
 import type { Attachment } from "../../types";
 
@@ -40,9 +38,6 @@ function renderInput(onAttachmentsChange = vi.fn()) {
         onImportProject={vi.fn(() => ({ ok: true as const }))}
         hasExistingProject
         onSlashCommand={vi.fn()}
-        forcedSkillIds={[]}
-        onForcedSkillIdsChange={vi.fn()}
-        onApplyDesignSystem={vi.fn()}
       />
     </TooltipProvider>,
   );
@@ -58,10 +53,7 @@ describe("ChatInput image compression", () => {
       conversations: {},
       activeId: null,
       _hasHydrated: true,
-      legacyPlanModeMigrated: true,
     });
-    useDesignSelectionStore.setState({ selections: {} });
-    useSkillsStore.setState({ skills: {}, _hasHydrated: true });
     useSettingsStore.setState((state) => ({
       system: {
         ...state.system,

@@ -8,7 +8,6 @@ import {
   Pin,
   Archive,
   Sparkles,
-  LayoutTemplate,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { requestConfirmation } from "@/lib/confirmation";
 import { formatDeleteConfirmation } from "@/lib/utils/delete-confirmation";
 import { useT } from "../../../i18n";
-import { staticProfile } from "../../../lib/static-profile";
 import type { Conversation } from "../../../types";
 
 export interface SessionItemProps {
@@ -33,8 +31,6 @@ export interface SessionItemProps {
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onSmartRename: (convId: string) => void;
-  onSaveAsTemplate: (convId: string) => void;
-  canSaveAsTemplate: boolean;
   pin: (id: string) => void;
   unpin: (id: string) => void;
   archive: (id: string) => void;
@@ -52,8 +48,6 @@ export const SessionItem = memo(function SessionItem({
   onSelect,
   onRename,
   onSmartRename,
-  onSaveAsTemplate,
-  canSaveAsTemplate,
   pin,
   unpin,
   archive,
@@ -220,15 +214,6 @@ export const SessionItem = memo(function SessionItem({
                 <Sparkles size={14} />
                 {t.sessions.smartRename}
               </DropdownMenuItem>
-              {!staticProfile && (
-                <DropdownMenuItem
-                  onSelect={() => onSaveAsTemplate(conv.id)}
-                  disabled={!canSaveAsTemplate}
-                >
-                  <LayoutTemplate size={14} />
-                  {t.sessions.templates.saveAs}
-                </DropdownMenuItem>
-              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

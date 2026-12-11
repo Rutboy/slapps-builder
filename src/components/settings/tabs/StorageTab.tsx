@@ -10,10 +10,7 @@ import {
 } from "../../../lib/utils/storage-governance";
 import { useConversationStore } from "../../../store/conversation";
 import { useMemoryStore } from "../../../store/memory";
-import { useProjectTemplateStore } from "../../../store/project-templates";
-import { useSkillsStore } from "../../../store/skills";
 import { useSnapshotStore } from "../../../store/snapshot";
-import { useProjectDesignWorkspaceStore } from "../../../store/project-design-workspace";
 
 const STORAGE_SNAPSHOT_LIMIT = 20;
 type ExtraStorageEstimate = { bytes: number; items: number; error?: string };
@@ -26,24 +23,15 @@ export function StorageTab() {
   const snapshots = useSnapshotStore((s) => s.snapshots);
   const pruneSnapshots = useSnapshotStore((s) => s.pruneSnapshots);
   const memories = useMemoryStore((s) => s.memories);
-  const skills = useSkillsStore((s) => s.skills);
-  const templates = useProjectTemplateStore((s) => s.templates);
-  const canvasLayouts = useProjectDesignWorkspaceStore((s) => s.layouts);
   const [notice, setNotice] = useState<string | null>(null);
   const [extraDomains, setExtraDomains] = useState<{
-    mcp: ExtraStorageEstimate;
-    designSystems: ExtraStorageEstimate;
     attachments: ExtraStorageEstimate;
     projectAssets: ExtraStorageEstimate;
     projectArchives: ExtraStorageEstimate;
-    designWorkspace: ExtraStorageEstimate;
   }>({
-    mcp: { bytes: 0, items: 0 },
-    designSystems: { bytes: 0, items: 0 },
     attachments: { bytes: 0, items: 0 },
     projectAssets: { bytes: 0, items: 0 },
     projectArchives: { bytes: 0, items: 0 },
-    designWorkspace: { bytes: 0, items: 0 },
   });
 
   useEffect(() => {
@@ -53,19 +41,16 @@ export function StorageTab() {
       .then((estimates) => {
         if (active) {
           setExtraDomains({
-            mcp: estimates.mcp,
-            designSystems: estimates.designSystems,
             attachments: estimates.attachments,
             projectAssets: estimates.projectAssets,
             projectArchives: estimates.projectArchives,
-            designWorkspace: estimates.designWorkspace,
           });
         }
       });
     return () => {
       active = false;
     };
-  }, [conversations, memories, skills, snapshots, templates, canvasLayouts]);
+  }, [conversations, memories, snapshots]);
 
   const report = useMemo(
     () =>
@@ -74,11 +59,9 @@ export function StorageTab() {
         activeConversationId: activeId,
         snapshots,
         memories,
-        skills,
-        templates,
         maxSnapshotsPerConversation: STORAGE_SNAPSHOT_LIMIT,
       }),
-    [activeId, conversations, memories, skills, snapshots, templates],
+    [activeId, conversations, memories, snapshots],
   );
 
   const showNotice = (count: number) => {
@@ -167,26 +150,9 @@ export function StorageTab() {
       detail: formatBytes(report.conversations.projectFilesBytes),
     },
     {
-      label: t.settings.storage.templates,
-      value: report.templates.count,
-      detail: formatBytes(report.templates.bytes),
-    },
-    {
-      label: t.settings.storage.mcp,
-      value: extraDomains.mcp.items,
-      detail: formatBytes(extraDomains.mcp.bytes),
-    },
-    {
       label: t.settings.storage.attachments,
       value: extraDomains.attachments.items,
       detail: formatBytes(extraDomains.attachments.bytes),
-    },
-    {
-      label: t.settings.storage.designSystems,
-      value: extraDomains.designSystems.items,
-      detail: extraDomains.designSystems.error
-        ? t.settings.storage.estimateUnavailable
-        : formatBytes(extraDomains.designSystems.bytes),
     },
     {
       label: t.settings.storage.projectArchives,
@@ -194,13 +160,6 @@ export function StorageTab() {
       detail: extraDomains.projectArchives.error
         ? t.settings.storage.estimateUnavailable
         : formatBytes(extraDomains.projectArchives.bytes),
-    },
-    {
-      label: t.settings.storage.designWorkspace,
-      value: extraDomains.designWorkspace.items,
-      detail: extraDomains.designWorkspace.error
-        ? t.settings.storage.estimateUnavailable
-        : formatBytes(extraDomains.designWorkspace.bytes),
     },
     {
       label: t.settings.storage.projectAssets,
@@ -225,11 +184,8 @@ export function StorageTab() {
           <span className="font-mono text-xs font-medium">
             {formatBytes(
               report.totalBytes +
-                extraDomains.mcp.bytes +
-                extraDomains.designSystems.bytes +
                 extraDomains.attachments.bytes +
                 extraDomains.projectAssets.bytes +
-                extraDomains.designWorkspace.bytes +
                 extraDomains.projectArchives.bytes,
             )}
           </span>
@@ -260,9 +216,6 @@ export function StorageTab() {
           </span>
           <span>
             {report.memories.count} {t.settings.storage.memories}
-          </span>
-          <span>
-            {report.skills.count} {t.settings.storage.skills}
           </span>
           <span>
             {formatBytes(report.conversations.compressedContextBytes)}{" "}

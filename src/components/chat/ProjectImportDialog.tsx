@@ -15,7 +15,6 @@ import { useConversationStore } from "../../store/conversation";
 import {
   stageProjectFromDirectoryHandle,
   stageProjectFromFileList,
-  stageProjectFromTauriDirectory,
   stageProjectFromZip,
   type ProjectImportCommitResult,
   type StagedProjectImport,
@@ -130,10 +129,6 @@ export function ProjectImportDialog({
   };
 
   const pickFolder = async () => {
-    if ("__TAURI_INTERNALS__" in window) {
-      await runStage(stageProjectFromTauriDirectory);
-      return;
-    }
     const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
     if (picker) {
       await runStage(async (signal) => {
@@ -217,7 +212,6 @@ export function ProjectImportDialog({
         .map(({ label, count }) => `${label} ${count}`)
         .join(" · ")
     : "";
-  const previewSupported = staged?.preflight.capabilities.preview.supported;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -365,16 +359,6 @@ export function ProjectImportDialog({
               <dl className="grid grid-cols-2 gap-4 text-sm">
                 <div className="min-w-0 space-y-1">
                   <dt className="text-xs text-muted-foreground">
-                    {t.chat.projectImport.previewMode}
-                  </dt>
-                  <dd>
-                    {previewSupported
-                      ? t.chat.projectImport.previewAvailable
-                      : t.chat.projectImport.codeOnlyMode}
-                  </dd>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <dt className="text-xs text-muted-foreground">
                     {t.chat.projectImport.assets}
                   </dt>
                   <dd>{staged.assets?.length ?? 0}</dd>
@@ -385,9 +369,7 @@ export function ProjectImportDialog({
                   {t.chat.projectImport.checked}
                 </p>
                 <p className="text-pretty text-muted-foreground">
-                  {previewSupported
-                    ? t.chat.projectImport.previewAfterImport
-                    : t.chat.projectImport.codeOnly}
+                  {t.chat.projectImport.previewAfterImport}
                 </p>
               </div>
               <details className="text-xs text-muted-foreground">
@@ -395,15 +377,6 @@ export function ProjectImportDialog({
                   {t.chat.projectImport.details}
                 </summary>
                 <div className="mt-3 space-y-2 break-words [overflow-wrap:anywhere]">
-                  {!previewSupported && (
-                    <p>{staged.preflight.capabilities.preview.reason}</p>
-                  )}
-                  <p>
-                    {t.chat.projectImport.template}:{" "}
-                    <span className="font-mono text-foreground">
-                      {staged.template}
-                    </span>
-                  </p>
                   <p>
                     {t.chat.projectImport.filtered}: {skippedTotal} ·{" "}
                     {t.chat.projectImport.redacted}:{" "}

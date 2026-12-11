@@ -1,19 +1,5 @@
 import { expect, test } from "vitest";
-import { selectStaticTools, staticProjectError } from "./static-profile";
-
-test("the model receives only tools that share the editable project files", () => {
-  const tool = {};
-  expect(
-    selectStaticTools({
-      read_files: tool,
-      patch_file: tool,
-      manage_dependencies: tool,
-      web_fetch: tool,
-      execute_command: tool,
-      mcp__test__tool: tool,
-    }),
-  ).toEqual({ read_files: tool, patch_file: tool });
-});
+import { staticProjectError } from "./static-profile";
 
 test("only static projects with a root entry can launch", () => {
   expect(

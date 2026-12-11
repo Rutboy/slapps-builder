@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +7,7 @@ import {
   recordPermissionActivity,
 } from "../lib/security/activity-log";
 import { useConversationStore } from "../store/conversation";
-import { useInteractiveStore } from "../store/interactive";
+
 import { useProjectPermissionStore } from "../store/project-permission";
 import { useSnapshotStore } from "../store/snapshot";
 import type { Conversation } from "../types";
@@ -65,8 +64,6 @@ function conversation(id: string): Conversation {
     title: "New App",
     messages: [],
     files: {},
-    template: "vite-react-ts",
-    previewMode: "sandpack",
     isProjectInitialized: false,
     createdAt: 1,
     updatedAt: 1,
@@ -85,15 +82,12 @@ const baseProps = {
   files: {},
   template: "vite-react-ts",
   previewMode: "sandpack" as const,
-  sandpackKey: 0,
   onReloadPreview: vi.fn(),
   isProjectInitialized: false,
   showInlinePreview: false,
   onCompressContext: vi.fn(async () => undefined),
   onRetry: vi.fn(async () => undefined),
   onContinue: vi.fn(async () => undefined),
-  onReview: vi.fn(async () => undefined),
-  onHealthCheck: vi.fn(async () => undefined),
 };
 
 describe("ChatInterface permission activity", () => {
@@ -101,7 +95,6 @@ describe("ChatInterface permission activity", () => {
     localStorage.clear();
     clearPermissionActivity();
     Element.prototype.scrollIntoView = vi.fn();
-    useInteractiveStore.setState({ pending: [] });
     useProjectPermissionStore.setState({ pending: null, authorities: {} });
     useSnapshotStore.setState({ snapshots: {} });
     useConversationStore.setState({

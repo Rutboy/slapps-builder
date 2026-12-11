@@ -33,7 +33,7 @@ export function ProjectArchiveAction({
   onDownloadStart,
   onDownloadError,
 }: ProjectArchiveActionProps) {
-  const t = useT().projectBuild;
+  const t = useT().projectDownload;
   const records = useProjectArchiveStore((state) => state.records);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});

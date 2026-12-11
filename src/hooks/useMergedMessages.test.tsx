@@ -14,7 +14,7 @@ const messages: Message[] = [
       {
         id: "health",
         type: "function",
-        function: { name: "project_health_check", arguments: "{}" },
+        function: { name: "read_files", arguments: "{}" },
       },
     ],
   },
@@ -85,7 +85,6 @@ describe("useMergedMessages", () => {
         afterMessageIndex: 2,
         content: "Keep the layout",
         attachments: [],
-        forcedSkillIds: [],
         status: "cancelled",
       },
     ];
@@ -135,7 +134,6 @@ describe("useMergedMessages", () => {
         sequence: 1,
         content: "Read this",
         attachments: [attachment],
-        forcedSkillIds: [],
         status: "queued",
       },
     ];
@@ -179,7 +177,7 @@ describe("useMergedMessages", () => {
     const { result } = renderHook(() => useMergedMessages(messages));
 
     expect(result.current[0].blocks[0]).toMatchObject({
-      title: "检查项目健康状态",
+      title: "读取文件",
     });
 
     act(() => {
@@ -190,7 +188,7 @@ describe("useMergedMessages", () => {
     });
 
     expect(result.current[0].blocks[0]).toMatchObject({
-      title: "Check Project Health",
+      title: "Read Files",
     });
   });
 });

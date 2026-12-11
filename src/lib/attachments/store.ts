@@ -196,7 +196,9 @@ export function collectAttachmentIds(
         (attachment) => attachment.id,
       ),
       ...(message.toolOutput?.content ?? []).flatMap((part) =>
-        part.type === "local_image" ? [part.id] : [],
+        part.type === "local_image" && typeof part.id === "string"
+          ? [part.id]
+          : [],
       ),
     ]),
   );

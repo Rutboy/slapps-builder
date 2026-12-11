@@ -32,17 +32,9 @@ const stagedProject: StagedProjectImport = {
     "package.json": '{"devDependencies":{"vite":"4.2.0"}}',
     "src/main.ts": "console.log('ready')",
   },
-  template: "vite",
-  previewMode: "sandpack",
   activeFile: "src/main.ts",
   preflight: {
     digest: "checked-digest",
-    capabilities: {
-      template: "vite",
-      previewMode: "sandpack",
-      preview: { supported: true },
-      staticBuild: { supported: true },
-    },
   },
   report: {
     importedFiles: 2,
@@ -139,60 +131,6 @@ describe("ProjectImportDialog", () => {
       expect.any(AbortSignal),
     );
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it("allows an unsupported ZIP in code mode and explains the preview limitation", async () => {
-    const user = userEvent.setup();
-    const codeOnlyProject: StagedProjectImport = {
-      ...stagedProject,
-      name: "source-only",
-      template: "static",
-      previewMode: "code-only",
-      preflight: {
-        digest: "checked-digest",
-        capabilities: {
-          template: "static",
-          previewMode: "code-only",
-          preview: { supported: false, reason: "Unsupported project version." },
-          staticBuild: { supported: false },
-        },
-      },
-    };
-    importMocks.stageZip.mockResolvedValue(codeOnlyProject);
-    render(
-      <ProjectImportDialog
-        open
-        hasExistingProject={false}
-        isGenerating={false}
-        onClose={vi.fn()}
-        onImport={vi.fn(() => ({ ok: true as const }))}
-      />,
-    );
-
-    await user.click(
-      screen.getByRole("button", { name: /choose zip archive/i }),
-    );
-    const input = document.querySelector<HTMLInputElement>(
-      'input[accept*="application/zip"]',
-    );
-    expect(input).not.toBeNull();
-    const zip = new File(["archive"], "source-only.zip", {
-      type: "application/zip",
-    });
-    await user.upload(input!, zip);
-
-    expect(importMocks.stageZip).toHaveBeenCalledWith(
-      zip,
-      expect.any(AbortSignal),
-    );
-    expect(await screen.findByText("source-only")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText("Code only")).toBeInTheDocument();
-    await user.click(screen.getByText("View details"));
-    expect(screen.getByText("Unsupported project version.")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: /^import project$/i }),
-    ).toBeEnabled();
   });
 
   it("keeps the project summary visible while submitting and blocks duplicate clicks", async () => {

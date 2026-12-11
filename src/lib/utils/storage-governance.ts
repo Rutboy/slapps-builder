@@ -1,10 +1,4 @@
-import type {
-  Conversation,
-  MemoryItem,
-  ProjectSnapshot,
-  ProjectTemplate,
-} from "../../types";
-import type { SkillEntry } from "../skills/types";
+import type { Conversation, MemoryItem, ProjectSnapshot } from "../../types";
 import { rebuildSnapshotChainWithoutSnapshot } from "../../store/snapshot-replay";
 
 export interface StorageReport {
@@ -27,8 +21,6 @@ export interface StorageReport {
     patchCount: number;
   };
   memories: { count: number; bytes: number };
-  skills: { count: number; bytes: number };
-  templates: { count: number; bytes: number };
   cleanup: {
     archivedConversationIds: string[];
     emptyConversationIds: string[];
@@ -45,8 +37,6 @@ export interface StorageReportInput {
   activeConversationId: string | null;
   snapshots: Record<string, ProjectSnapshot[]>;
   memories: MemoryItem[];
-  skills: Record<string, SkillEntry>;
-  templates?: Record<string, ProjectTemplate>;
   maxSnapshotsPerConversation?: number;
 }
 
@@ -61,7 +51,9 @@ export function estimateJsonBytes(value: unknown): number {
 export function isSnapshotWithinStorageBudget(
   snapshot: ProjectSnapshot,
 ): boolean {
-  return estimateJsonBytes(snapshot) <= SNAPSHOT_STORAGE_LIMITS.maxSnapshotBytes;
+  return (
+    estimateJsonBytes(snapshot) <= SNAPSHOT_STORAGE_LIMITS.maxSnapshotBytes
+  );
 }
 
 export function formatBytes(bytes: number): string {
@@ -162,9 +154,6 @@ export function analyzeStorage(input: StorageReportInput): StorageReport {
   const conversationBytes = estimateJsonBytes(input.conversations);
   const snapshotBytes = estimateJsonBytes(input.snapshots);
   const memoriesBytes = estimateJsonBytes(input.memories);
-  const skillsBytes = estimateJsonBytes(input.skills);
-  const templates = input.templates ?? {};
-  const templatesBytes = estimateJsonBytes(templates);
 
   const prunableSnapshotCount = snapshotChains.reduce(
     (sum, chain) => sum + Math.max(0, chain.length - maxSnapshots),
@@ -172,16 +161,12 @@ export function analyzeStorage(input: StorageReportInput): StorageReport {
   );
 
   return {
-    totalBytes:
-      conversationBytes +
-      snapshotBytes +
-      memoriesBytes +
-      skillsBytes +
-      templatesBytes,
+    totalBytes: conversationBytes + snapshotBytes + memoriesBytes,
     conversations: {
       count: conversations.length,
-      archivedCount: conversations.filter((conversation) => conversation.archived)
-        .length,
+      archivedCount: conversations.filter(
+        (conversation) => conversation.archived,
+      ).length,
       emptyCount: conversations.filter(isEmptyConversation).length,
       bytes: conversationBytes,
       messagesCount,
@@ -196,20 +181,13 @@ export function analyzeStorage(input: StorageReportInput): StorageReport {
       checkpointCount: allSnapshots.filter(
         (snapshot) => snapshot.kind === "checkpoint",
       ).length,
-      patchCount: allSnapshots.filter((snapshot) => snapshot.kind !== "checkpoint")
-        .length,
+      patchCount: allSnapshots.filter(
+        (snapshot) => snapshot.kind !== "checkpoint",
+      ).length,
     },
     memories: {
       count: input.memories.length,
       bytes: memoriesBytes,
-    },
-    skills: {
-      count: Object.keys(input.skills).length,
-      bytes: skillsBytes,
-    },
-    templates: {
-      count: Object.keys(templates).length,
-      bytes: templatesBytes,
     },
     cleanup: {
       archivedConversationIds: getArchivedConversationCleanupIds(

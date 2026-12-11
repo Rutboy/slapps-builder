@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useConversationStore } from "../../store/conversation";
+
+import { useSnapshotStore } from "../../store/snapshot";
+import { importGeneratedImageAsset } from "./import";
 
 const mocks = vi.hoisted(() => {
   return {
@@ -41,11 +44,6 @@ vi.mock("../attachments/store", () => ({
   deleteAttachmentsForMessages: vi.fn(async () => undefined),
 }));
 
-import { useConversationStore } from "../../store/conversation";
-import { useProjectTemplateStore } from "../../store/project-templates";
-import { useSnapshotStore } from "../../store/snapshot";
-import { importGeneratedImageAsset } from "./import";
-
 const pngBytes = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1,
 ]);
@@ -63,10 +61,8 @@ describe("importGeneratedImageAsset", () => {
       conversations: {},
       activeId: null,
       _hasHydrated: true,
-      legacyPlanModeMigrated: false,
     });
     useSnapshotStore.setState({ snapshots: {}, _hasHydrated: true });
-    useProjectTemplateStore.setState({ templates: {}, _hasHydrated: true });
   });
 
   it("copies an attachment into the asset domain and commits its managed module", async () => {
@@ -87,7 +83,7 @@ describe("importGeneratedImageAsset", () => {
     expect(result.publicPath).toBe("/generated/hero-image.png");
     expect(conversation.assets?.[result.asset.path]).toEqual(result.asset);
     expect(conversation.files[result.modulePath]).toContain(
-      'export default "/generated/hero-image.png"',
+      "export default new URL(",
     );
     expect(JSON.stringify(conversation)).not.toContain("data:image");
     expect(
@@ -97,6 +93,7 @@ describe("importGeneratedImageAsset", () => {
 
   it("requires an initialized project and rejects path collisions", async () => {
     const conversationId = useConversationStore.getState().createConversation();
+    useConversationStore.getState().setFiles({});
     await expect(
       importGeneratedImageAsset({
         conversationId,

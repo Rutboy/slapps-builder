@@ -28,7 +28,6 @@ test("reopens history with null tool arguments and continues rendering messages"
         system: { ...state.system, language: "en", autoQaEnabled: false },
         ai: {
           ...state.ai,
-          runtime: "api",
           apiType: "openai-compatible",
           apiBaseUrl: "https://history-recovery.invalid/v1",
           apiKey: "test-only",
@@ -40,8 +39,6 @@ test("reopens history with null tool arguments and continues rendering messages"
     store.getState().switchConversation(id);
     const result = store.getState().replaceProject({
       files: { "README.md": "History recovery fixture" },
-      template: "static",
-      previewMode: "code-only",
       activeFile: "README.md",
     });
     if (!result.ok) throw new Error(result.error);
@@ -78,7 +75,7 @@ test("reopens history with null tool arguments and continues rendering messages"
   await expect(
     page.getByText("History recovery request", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Check Project Health/i }).click();
+  await page.getByRole("button", { name: /project_health_check/i }).click();
   await expect(
     page.getByText("Error: failed to parse arguments", { exact: true }),
   ).toBeVisible();

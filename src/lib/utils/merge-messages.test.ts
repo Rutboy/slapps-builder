@@ -4,8 +4,6 @@ import { en } from "../../i18n/en";
 import { zh } from "../../i18n/zh";
 import type { ThinkingBlock } from "../../types";
 import { HOST_TOOL_RECORDS } from "../ai/tools-schema";
-import { AGNES_TOOL_ALIASES } from "../mcp/agnes/aliases";
-import { AGNES_MCP_SERVER_ID, AGNES_MCP_SERVER_NAME } from "../mcp/agnes/types";
 
 function createStorageStub(): Storage {
   const data = new Map<string, string>();
@@ -73,7 +71,7 @@ describe("mergeMessages", () => {
     "handles non-object or incomplete tool arguments %s across display branches",
     async (arguments_) => {
       const { mergeMessages } = await import("./merge-messages");
-      for (const name of ["read_files", AGNES_TOOL_ALIASES.get_video_status]) {
+      for (const name of ["read_files", "historical_tool"]) {
         const merged = mergeMessages(
           [
             {
@@ -357,75 +355,14 @@ describe("mergeMessages", () => {
     ]);
   });
 
-  it("covers every registered visible tool and local-provider tool with both locales", () => {
+  it("covers every registered file tool with both locales", () => {
     const registeredVisibleTools = HOST_TOOL_RECORDS.map(
       (record) => record.name,
     );
-    const providerAndLegacyTools = [
-      "read_file",
-      "read_attachment",
-      "WebSearch",
-      "WebFetch",
-    ];
-
-    for (const name of [...registeredVisibleTools, ...providerAndLegacyTools]) {
+    for (const name of registeredVisibleTools) {
       expect(zh.tool.names).toHaveProperty(name);
       expect(en.tool.names).toHaveProperty(name);
     }
-  });
-
-  it("localizes known, pending MCP and unknown tool titles without losing identifiers", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const toolCalls = [
-      ["health", "project_health_check", "{}"],
-      ["openai-search", "web_search_preview", '{"query":"React 19"}'],
-      ["google-search", "google_search", "{}"],
-      ["legacy-read", "read_file", '{"path":"src/App.tsx"}'],
-      ["attachment", "read_attachment", "{}"],
-      ["claude-search", "WebSearch", '{"query":"release notes"}'],
-      ["claude-fetch", "WebFetch", "{}"],
-      ["pending-mcp", "mcp_demo_lookup_abc123", "{}"],
-      ["unknown", "future_tool", '{"query":"diagnostics"}'],
-    ] as const;
-    const messages: Message[] = [
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: toolCalls.map(([id, name, args]) => ({
-          id,
-          type: "function" as const,
-          function: { name, arguments: args },
-        })),
-      },
-    ];
-
-    const titlesFor = (translations: typeof zh) =>
-      mergeMessages(messages, translations)[0]
-        .blocks.filter((block) => block.type === "tool")
-        .map((block) => block.title);
-
-    expect(titlesFor(zh)).toEqual([
-      "检查项目健康状态",
-      "搜索网络",
-      "Google 搜索",
-      "读取文件",
-      "读取附件",
-      "搜索网络",
-      "读取网页",
-      "MCP 工具",
-      "未知工具 · future_tool",
-    ]);
-    expect(titlesFor(en)).toEqual([
-      "Check Project Health",
-      "Web Search",
-      "Google Search",
-      "Read File",
-      "Read Attachment",
-      "Web Search",
-      "Read Web Page",
-      "MCP Tool",
-      "Unknown Tool · future_tool",
-    ]);
   });
 
   it("keeps tool titles independent from path, template, query, and count arguments", async () => {
@@ -494,315 +431,16 @@ describe("mergeMessages", () => {
     );
 
     expect(blocks.map((block) => block.title)).toEqual([
-      "初始化项目",
+      "init_project",
       "修改文件",
       "读取文件",
-      "搜索 NPM 包",
-      "读取网页",
-      "调用子代理",
+      "search_npm_packages",
+      "web_reader",
+      "dispatch_subagent",
     ]);
     expect(blocks[1]).toMatchObject({ path: "src/App.tsx" });
     expect(blocks[2]).toMatchObject({
       paths: ["src/App.tsx", "src/main.tsx"],
-    });
-  });
-
-  it("uses completed MCP identity from rich output", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const messages: Message[] = [
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: "mcp-call",
-            type: "function",
-            function: { name: "mcp_demo_lookup_abc123", arguments: "{}" },
-          },
-        ],
-      },
-      {
-        role: "tool",
-        tool_call_id: "mcp-call",
-        content: "done",
-        toolOutput: {
-          text: "done",
-          source: {
-            kind: "mcp",
-            serverId: "demo",
-            serverName: "Demo Server",
-            toolName: "lookup",
-            toolTitle: "Lookup Records",
-            alias: "mcp_demo_lookup_abc123",
-          },
-        },
-      },
-    ];
-
-    const block = mergeMessages(messages, zh)[0].blocks.find(
-      (candidate) => candidate.type === "tool",
-    );
-    expect(block).toMatchObject({ title: "Demo Server · Lookup Records" });
-  });
-
-  it("summarizes read_skill without exposing the loaded instructions", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const fullResult =
-      "# Skill: Code review\n\nFull instructions sent back to the model.";
-    const messages: Message[] = [
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: "read-skill-main",
-            type: "function",
-            function: {
-              name: "read_skill",
-              arguments: JSON.stringify({ name: "Code review" }),
-            },
-          },
-          {
-            id: "read-skill",
-            type: "function",
-            function: {
-              name: "read_skill",
-              arguments: JSON.stringify({
-                name: "Code review",
-                reference_path: "references/security.md",
-              }),
-            },
-          },
-        ],
-      },
-      {
-        role: "tool",
-        tool_call_id: "read-skill-main",
-        content: "# Skill: Code review\n\nPrivate main instructions",
-      },
-      {
-        role: "tool",
-        tool_call_id: "read-skill",
-        content: fullResult,
-      },
-    ];
-
-    const block = mergeMessages(messages, zh)[0].blocks.find(
-      (candidate) => candidate.type === "tool",
-    );
-    expect(block).toMatchObject({
-      title: "加载技能",
-      result: "",
-      skillLoads: [
-        {
-          name: "Code review",
-          referencePaths: ["references/security.md"],
-          status: "completed",
-        },
-      ],
-    });
-    expect(JSON.stringify(block)).not.toContain("Private main instructions");
-  });
-
-  it("merges list_skills and multiple reads at the first Skill-call position", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const messages: Message[] = [
-      {
-        role: "assistant",
-        content: "Preparing guidance.",
-        tool_calls: [
-          {
-            id: "list-skills",
-            type: "function",
-            function: { name: "list_skills", arguments: "{}" },
-          },
-          {
-            id: "read-review",
-            type: "function",
-            function: {
-              name: "read_skill",
-              arguments: JSON.stringify({ name: "review-code" }),
-            },
-          },
-          {
-            id: "read-design",
-            type: "function",
-            function: {
-              name: "read_skill",
-              arguments: JSON.stringify({ name: "design-product-ui" }),
-            },
-          },
-        ],
-      },
-      {
-        role: "tool",
-        tool_call_id: "list-skills",
-        content: "Enabled skills",
-      },
-      {
-        role: "tool",
-        tool_call_id: "read-review",
-        content: "# Skill: review-code\n\nPrivate review instructions",
-      },
-      {
-        role: "tool",
-        tool_call_id: "read-design",
-        content: 'Error: skill "design-product-ui" not found.',
-      },
-    ];
-
-    const blocks = mergeMessages(messages, en)[0].blocks;
-    expect(blocks.map((block) => block.type)).toEqual(["text", "tool"]);
-    expect(blocks[1]).toMatchObject({
-      type: "tool",
-      toolName: "read_skill",
-      title: "Load Skills",
-      skillLoads: [
-        { name: "review-code", status: "completed" },
-        {
-          name: "design-product-ui",
-          status: "failed",
-          error: 'Error: skill "design-product-ui" not found.',
-        },
-      ],
-    });
-    expect(JSON.stringify(blocks)).not.toContain("Private review instructions");
-  });
-
-  it("keeps one Agnes video block when a manual status call updates its origin", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const source = (toolName: "create_video" | "get_video_status") => ({
-      kind: "mcp" as const,
-      serverId: AGNES_MCP_SERVER_ID,
-      serverName: AGNES_MCP_SERVER_NAME,
-      toolName,
-      toolTitle:
-        toolName === "create_video" ? "Create video" : "Get video status",
-      alias: AGNES_TOOL_ALIASES[toolName],
-    });
-    const messages: Message[] = [
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: "create-call",
-            type: "function",
-            function: {
-              name: AGNES_TOOL_ALIASES.create_video,
-              arguments: '{"prompt":"A lake"}',
-            },
-          },
-        ],
-      },
-      {
-        role: "tool",
-        tool_call_id: "create-call",
-        content: "completed",
-        toolOutput: {
-          text: "completed",
-          structuredContent: {
-            kind: "agnes_media_v1",
-            operation: "create_video",
-            mediaType: "video",
-            status: "completed",
-            videoId: "video_1",
-            progress: 100,
-            urls: ["https://cdn.example.com/video.mp4"],
-          },
-          source: source("create_video"),
-        },
-      },
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: "status-call",
-            type: "function",
-            function: {
-              name: AGNES_TOOL_ALIASES.get_video_status,
-              arguments: '{"video_id":"video_1"}',
-            },
-          },
-        ],
-      },
-      {
-        role: "tool",
-        tool_call_id: "status-call",
-        content: "completed",
-        toolOutput: {
-          text: "completed",
-          structuredContent: {
-            kind: "agnes_media_v1",
-            operation: "get_video_status",
-            mediaType: "video",
-            status: "completed",
-            videoId: "video_1",
-            progress: 100,
-            urls: ["https://cdn.example.com/video.mp4"],
-          },
-          source: source("get_video_status"),
-        },
-      },
-    ];
-
-    const toolBlocks = mergeMessages(messages, en).flatMap((message) =>
-      message.blocks.filter((block) => block.type === "tool"),
-    );
-    expect(toolBlocks).toHaveLength(1);
-    expect(toolBlocks[0]).toMatchObject({
-      toolCallId: "create-call",
-      toolName: AGNES_TOOL_ALIASES.create_video,
-    });
-  });
-
-  it("preserves local CLI diagnostics when merging assistant error messages", async () => {
-    const { mergeMessages } = await import("./merge-messages");
-    const merged = mergeMessages(
-      [
-        {
-          role: "assistant",
-          content: "⚠️ Local CLI runtime error",
-          isError: true,
-          errorKind: "local_cli",
-          errorRetryable: false,
-          localCliFailure: {
-            code: "providerApprovalRejected",
-            phase: "tool",
-            provider: "codex",
-            safeMessage: "The approved Host tool could not be invoked.",
-            diagnosticId: "diag-merge",
-            hadActivity: true,
-            hadHostSideEffect: false,
-            retryPolicy: "none",
-          },
-          metadata: {
-            localCli: {
-              provider: "codex",
-              status: { state: "streaming" },
-              usage: { inputTokens: 5, outputTokens: 1 },
-              warnings: ["safe warning"],
-            },
-          },
-        },
-      ],
-      en,
-    );
-
-    expect(merged[0]).toMatchObject({
-      isError: true,
-      errorKind: "local_cli",
-      localCliFailure: {
-        provider: "codex",
-        phase: "tool",
-        diagnosticId: "diag-merge",
-      },
-      localCli: {
-        provider: "codex",
-        usage: { inputTokens: 5, outputTokens: 1 },
-        warnings: ["safe warning"],
-      },
     });
   });
 });

@@ -244,11 +244,10 @@ test("preserves file-tree drops and keeps settings actions visible while scrolli
           ]),
         ),
       },
-      template: "static",
-      previewMode: "code-only",
       activeFile: "index.html",
     });
   });
+  await page.getByRole("button", { name: "Code", exact: true }).click();
   const files = page.getByLabel("Files", { exact: true });
   await expect
     .poll(() => files.evaluate((node) => node.scrollHeight > node.clientHeight))

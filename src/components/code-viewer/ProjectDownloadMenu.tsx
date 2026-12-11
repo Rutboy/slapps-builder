@@ -30,7 +30,7 @@ export function ProjectDownloadMenu({
   onSource: (id: string) => void;
   align?: "start" | "end";
 }) {
-  const t = useT().projectBuild;
+  const t = useT().projectDownload;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>

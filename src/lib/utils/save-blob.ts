@@ -23,22 +23,6 @@ export async function saveBlob(
   options: BlobSaveOptions = {},
 ): Promise<boolean> {
   options.signal?.throwIfAborted();
-  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-    const [{ save }, { writeFile }] = await Promise.all([
-      import("@tauri-apps/plugin-dialog"),
-      import("@tauri-apps/plugin-fs"),
-    ]);
-    options.signal?.throwIfAborted();
-    const path = await save({
-      defaultPath: fileName,
-      filters: [{ name: format.description, extensions: [format.extension] }],
-    });
-    if (!path) return false;
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    options.signal?.throwIfAborted();
-    await writeFile(path, bytes);
-    return true;
-  }
   const pickerWindow = window as SaveFilePickerWindow;
   if (options.preferFilePicker && pickerWindow.showSaveFilePicker) {
     try {

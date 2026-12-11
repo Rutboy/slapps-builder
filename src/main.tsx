@@ -6,13 +6,6 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import "./index.css";
 
 async function bootstrap() {
-  // Desktop loads and installs the proxy before React effects can make network
-  // calls. Ordinary web builds avoid downloading native interception code.
-  if ("__TAURI_INTERNALS__" in window) {
-    const { installProxy } = await import("./lib/infra/proxy");
-    installProxy();
-  }
-
   const { startProjectArchiveLifecycle } =
     await import("./lib/project-archives/service");
   const stopProjectArchives = startProjectArchiveLifecycle();

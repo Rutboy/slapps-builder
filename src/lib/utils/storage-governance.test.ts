@@ -21,7 +21,6 @@ function conversation(
     title: id,
     messages: [],
     files: {},
-    template: "vite-react-ts",
     isProjectInitialized: false,
     createdAt: 1,
     updatedAt: 1,
@@ -83,18 +82,6 @@ describe("storage governance", () => {
           updatedAt: 1,
         },
       ],
-      skills: {},
-      templates: {
-        starter: {
-          id: "starter",
-          name: "Starter",
-          files: { "src/App.tsx": "app" },
-          template: "vite-react-ts",
-          tags: ["react"],
-          createdAt: 1,
-          updatedAt: 1,
-        },
-      },
       maxSnapshotsPerConversation: 2,
     });
 
@@ -103,8 +90,6 @@ describe("storage governance", () => {
     expect(report.conversations.projectFileCount).toBe(1);
     expect(report.snapshots.count).toBe(3);
     expect(report.memories.count).toBe(1);
-    expect(report.templates.count).toBe(1);
-    expect(report.templates.bytes).toBeGreaterThan(0);
     expect(report.cleanup.archivedConversationIds).toEqual(["archived"]);
     expect(report.cleanup.prunableSnapshotCount).toBe(1);
     expect(report.totalBytes).toBeGreaterThan(0);

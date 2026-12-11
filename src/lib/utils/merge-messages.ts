@@ -5,32 +5,8 @@ import type {
   TextBlock,
   ThinkingBlock,
   ToolBlock,
-  SkillLoadItem,
 } from "../../types";
 import { getT, type Translations } from "../../i18n";
-import { agnesToolNameFromAlias } from "../mcp/agnes/aliases";
-import {
-  AGNES_MCP_SERVER_ID,
-  isAgnesMediaToolContent,
-  type AgnesToolName,
-} from "../mcp/agnes/types";
-
-function getAgnesToolName(
-  toolName: string,
-  toolOutput?: Message["toolOutput"],
-): AgnesToolName | undefined {
-  const source = toolOutput?.source;
-  if (source) {
-    if (source.serverId !== AGNES_MCP_SERVER_ID) return undefined;
-    return source.toolName === "generate_image" ||
-      source.toolName === "create_video" ||
-      source.toolName === "get_video_status"
-      ? source.toolName
-      : undefined;
-  }
-  return agnesToolNameFromAlias(toolName);
-}
-
 /** Extract plain text from message content (string or multi-part array),
  *  excluding file attachment parts (prefixed with [File: ...]) */
 function getTextContent(
@@ -89,124 +65,11 @@ function getFileAttachments(
     );
 }
 
-function aggregateSkillLoads(blocks: Block[], t: Translations): Block[] {
-  const skillIndexes = blocks.flatMap((block, index) =>
-    block.type === "tool" &&
-    (block.toolName === "list_skills" || block.toolName === "read_skill")
-      ? [index]
-      : [],
-  );
-  const readBlocks = blocks.filter(
-    (block): block is ToolBlock =>
-      block.type === "tool" && block.toolName === "read_skill",
-  );
-  if (readBlocks.length === 0) return blocks;
-
-  const byName = new Map<string, SkillLoadItem>();
-  for (const block of readBlocks) {
-    const rawName = block.rawArgs?.name;
-    const name =
-      typeof rawName === "string" && rawName.trim()
-        ? rawName.trim()
-        : block.title;
-    const rawReference = block.rawArgs?.reference_path;
-    const referencePath =
-      typeof rawReference === "string" && rawReference.trim()
-        ? rawReference.trim()
-        : undefined;
-    const failed =
-      block.toolOutput?.isError === true || block.result.startsWith("Error");
-    const nextStatus: SkillLoadItem["status"] = failed
-      ? "failed"
-      : block.result || block.toolOutput
-        ? "completed"
-        : "running";
-    const existing = byName.get(name);
-    if (!existing) {
-      byName.set(name, {
-        name,
-        ...(referencePath ? { referencePaths: [referencePath] } : {}),
-        status: nextStatus,
-        ...(failed && block.result ? { error: block.result } : {}),
-      });
-      continue;
-    }
-
-    if (existing.status === "failed" || nextStatus === "failed") {
-      existing.status =
-        existing.status === "failed" && nextStatus === "failed"
-          ? "failed"
-          : "attention";
-    } else if (existing.status === "attention") {
-      existing.status = "attention";
-    } else if (existing.status === "running" || nextStatus === "running") {
-      existing.status = "running";
-    } else {
-      existing.status = "completed";
-    }
-    if (referencePath && !existing.referencePaths?.includes(referencePath)) {
-      existing.referencePaths = [
-        ...(existing.referencePaths ?? []),
-        referencePath,
-      ];
-    }
-    if (!existing.error && failed && block.result) {
-      existing.error = block.result;
-    }
-  }
-
-  const firstIndex = skillIndexes[0];
-  const firstRead = readBlocks[0];
-  const aggregate: ToolBlock = {
-    type: "tool",
-    toolName: "read_skill",
-    title: t.tool.names.read_skill,
-    path: "",
-    result: "",
-    toolCallId: firstRead.toolCallId,
-    skillLoads: Array.from(byName.values()),
-    id: `tool-skill-loads-${firstRead.toolCallId}`,
-  };
-
-  const next: Block[] = [];
-  blocks.forEach((block, index) => {
-    if (index === firstIndex) next.push(aggregate);
-    if (
-      block.type === "tool" &&
-      (block.toolName === "list_skills" || block.toolName === "read_skill")
-    ) {
-      return;
-    }
-    next.push(block);
-  });
-  return next;
-}
-
 export function mergeMessages(
   messages: Message[],
   t: Translations = getT(),
 ): MergedMessage[] {
   const merged: MergedMessage[] = [];
-  const agnesVideoOrigins = new Map<string, string>();
-
-  for (const message of messages) {
-    if (
-      message.role !== "tool" ||
-      !message.tool_call_id ||
-      getAgnesToolName(
-        message.toolOutput?.source?.alias ?? "",
-        message.toolOutput,
-      ) !== "create_video" ||
-      !isAgnesMediaToolContent(message.toolOutput?.structuredContent)
-    ) {
-      continue;
-    }
-    const content = message.toolOutput.structuredContent;
-    if (content.operation === "create_video" && content.videoId) {
-      agnesVideoOrigins.set(content.videoId, message.tool_call_id);
-    }
-  }
-
   for (let i = 0; i < messages.length; i++) {
     const msg = messages[i];
 
@@ -289,8 +152,6 @@ export function mergeMessages(
       let errorKind: MergedMessage["errorKind"] | undefined;
       let errorRetryable: boolean | undefined;
       let errorStatus: number | undefined;
-      let localCliFailure: MergedMessage["localCliFailure"];
-      let localCli: MergedMessage["localCli"];
       let j = i;
       let bi = 0;
 
@@ -305,8 +166,6 @@ export function mergeMessages(
             errorKind = errorKind ?? cur.errorKind;
             errorRetryable = errorRetryable ?? cur.errorRetryable;
             errorStatus = errorStatus ?? cur.errorStatus;
-            localCliFailure = localCliFailure ?? cur.localCliFailure;
-            localCli = localCli ?? cur.metadata?.localCli;
           }
           if (cur.thinking) {
             otherBlocks.push({
@@ -355,28 +214,6 @@ export function mergeMessages(
                   break;
                 }
               }
-              const agnesToolName = getAgnesToolName(
-                tc.function.name,
-                toolOutput,
-              );
-              if (agnesToolName === "get_video_status") {
-                const structured = isAgnesMediaToolContent(
-                  toolOutput?.structuredContent,
-                )
-                  ? toolOutput.structuredContent
-                  : undefined;
-                const videoId =
-                  structured?.videoId ??
-                  (typeof args.video_id === "string"
-                    ? args.video_id
-                    : undefined);
-                const originCallId = videoId
-                  ? agnesVideoOrigins.get(videoId)
-                  : undefined;
-                if (originCallId && originCallId !== tc.id) {
-                  continue;
-                }
-              }
               const isReadFiles = tc.function.name === "read_files";
               const paths: string[] | undefined =
                 isReadFiles && Array.isArray(args.paths)
@@ -387,15 +224,7 @@ export function mergeMessages(
               const toolName = tc.function.name as keyof typeof t.tool.names;
 
               const translatedName = t.tool.names[toolName];
-              let title = translatedName
-                ? translatedName
-                : tc.function.name.startsWith("mcp_")
-                  ? t.tool.mcpToolPending
-                  : `${t.tool.unknownTool} · ${tc.function.name}`;
-              if (toolOutput?.source?.kind === "mcp") {
-                title = `${toolOutput.source.serverName} · ${toolOutput.source.toolTitle || toolOutput.source.toolName}`;
-              }
-
+              const title = translatedName ?? tc.function.name;
               otherBlocks.push({
                 type: "tool",
                 toolName: tc.function.name,
@@ -415,7 +244,7 @@ export function mergeMessages(
         j++;
       }
 
-      const blocks = aggregateSkillLoads(otherBlocks, t);
+      const blocks = otherBlocks;
 
       if (blocks.length > 0) {
         merged.push({
@@ -426,8 +255,6 @@ export function mergeMessages(
           ...(errorKind ? { errorKind } : {}),
           ...(errorRetryable !== undefined ? { errorRetryable } : {}),
           ...(errorStatus !== undefined ? { errorStatus } : {}),
-          ...(localCliFailure ? { localCliFailure } : {}),
-          ...(localCli ? { localCli } : {}),
         });
       }
       i = j - 1;

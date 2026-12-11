@@ -479,8 +479,6 @@ function createUpstreamProjectAssetModule(asset: ProjectAsset): string {
 }
 
 export function createProjectAssetModule(asset: ProjectAsset): string {
-  if (import.meta.env.MODE !== "static")
-    return createUpstreamProjectAssetModule(asset);
   const relative = relativeModuleSpecifier(asset.modulePath, asset.path)
     .split("/")
     .map(encodeURIComponent)
@@ -511,10 +509,7 @@ export function addProjectAssetModules(
     if (
       existing !== undefined &&
       existing !== content &&
-      !(
-        import.meta.env.MODE === "static" &&
-        existing === createUpstreamProjectAssetModule(asset)
-      ) &&
+      existing !== createUpstreamProjectAssetModule(asset) &&
       !(!asset.publicPath && existing === createLegacySourceAssetModule(asset))
     ) {
       throw new Error(

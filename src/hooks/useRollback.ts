@@ -2,7 +2,6 @@ import { useState, useCallback } from "react";
 import { findPrecedingUserLabel } from "../lib/utils/message-navigation";
 import { useConversationStore } from "../store/conversation";
 import { useSnapshotStore } from "../store/snapshot";
-import { flushPendingSandpackFileChanges } from "../components/code-viewer/sandpack-file-changes";
 import type { Message, ProjectFiles } from "../types";
 
 export interface RollbackInfo {
@@ -43,7 +42,6 @@ export function useRollback({
 
   const flushSnapshotUpdate = useCallback(() => {
     if (!activeId) return;
-    flushPendingSandpackFileChanges(activeId);
     const conversation =
       useConversationStore.getState().conversations[activeId];
     if (conversation && !conversation.checkout) {

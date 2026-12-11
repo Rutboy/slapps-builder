@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,13 +10,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "../../i18n";
-import { createMcpToolAlias } from "../../lib/mcp/alias";
 import {
   getPermissionActivity,
   subscribePermissionActivity,
   type PermissionActivityEntry,
 } from "../../lib/security/activity-log";
-import { useMcpStore } from "../../store/mcp";
 import {
   revokeProjectPermissionGrant,
   useProjectPermissionStore,
@@ -35,7 +33,6 @@ export function PermissionActivityDialog({
   onClose,
 }: PermissionActivityDialogProps) {
   const t = useT();
-  const mcpServers = useMcpStore((state) => state.servers);
   const permissionAuthority = useProjectPermissionStore(
     (state) => state.authorities[conversationId],
   );
@@ -49,27 +46,6 @@ export function PermissionActivityDialog({
     return subscribePermissionActivity(refresh);
   }, [conversationId]);
 
-  const mcpAliases = useMemo(() => {
-    const aliases = new Map<
-      string,
-      { serverName: string; toolName: string; toolTitle?: string }
-    >();
-    for (const server of Object.values(mcpServers)) {
-      for (const tool of Object.values(server.tools)) {
-        try {
-          aliases.set(createMcpToolAlias(server.id, tool.name), {
-            serverName: server.name,
-            toolName: tool.name,
-            toolTitle: tool.title,
-          });
-        } catch {
-          // Invalid persisted entries are ignored by the display-only lookup.
-        }
-      }
-    }
-    return aliases;
-  }, [mcpServers]);
-
   const toolNames = t.tool.names as Record<string, string | undefined>;
   const describeScope = (scope: ProjectPermissionScope) => {
     if (scope.kind === "project") return t.permissionActivity.scopes.project;
@@ -79,20 +55,6 @@ export function PermissionActivityDialog({
     return `${t.permissionActivity.scopes.exact}: ${scope.paths.join(", ")}`;
   };
   const displayToolName = (entry: PermissionActivityEntry) => {
-    if (entry.source === "mcp") {
-      const resolvedAlias = mcpAliases.get(entry.tool);
-      const serverName = entry.mcp?.serverName ?? resolvedAlias?.serverName;
-      const toolName =
-        entry.mcp?.toolTitle ??
-        resolvedAlias?.toolTitle ??
-        resolvedAlias?.toolName ??
-        entry.tool;
-      if (serverName) {
-        return `${serverName} / ${toolName}`;
-      }
-      if (entry.mcp?.toolTitle) return entry.mcp.toolTitle;
-      return t.tool.mcpToolPending;
-    }
     return toolNames[entry.tool] ?? t.tool.unknownTool;
   };
 
@@ -178,7 +140,13 @@ export function PermissionActivityDialog({
                   </div>
 
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>{t.permissionActivity.sources[entry.source]}</span>
+                    <span>
+                      {
+                        t.permissionActivity.sources[
+                          entry.source === "project" ? "project" : "unknown"
+                        ]
+                      }
+                    </span>
                     <span>{t.permissionActivity.modes[entry.mode]}</span>
                     <span>
                       {t.permissionActivity.platforms[entry.platform]}

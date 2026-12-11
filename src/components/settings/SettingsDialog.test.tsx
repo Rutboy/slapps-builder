@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
-
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
 import { aiDefaults } from "../../store/settings/ai";
-import { assetSearchDefaults } from "../../store/settings/asset-search";
 import { systemDefaults } from "../../store/settings/system";
-import { webSearchDefaults } from "../../store/settings/web-search";
+
 import { SettingsDialog, validateAISettingsDraft } from "./SettingsDialog";
 
 vi.mock("./tabs/SearchServicesTab", () => ({
@@ -45,7 +43,11 @@ describe("SettingsDialog", () => {
     ).toEqual({ apiBaseUrl: "URL invalid", model: "model invalid" });
     expect(
       validateAISettingsDraft(
-        { ...aiDefaults, runtime: "localCli" },
+        {
+          ...aiDefaults,
+          apiKey: "test-key",
+          apiBaseUrl: "https://example.test",
+        },
         validationMessages,
       ),
     ).toEqual({});
@@ -63,10 +65,6 @@ describe("SettingsDialog", () => {
           onClose={onClose}
           settings={aiDefaults}
           onSave={onSave}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
           systemSettings={systemDefaults}
           onSaveSystem={onSaveSystem}
         />
@@ -101,14 +99,6 @@ describe("SettingsDialog", () => {
     expect(
       screen.queryByText(/Appended safely to Chat/i),
     ).not.toBeInTheDocument();
-    const autoQa = screen.getByRole("group", { name: "Auto QA" });
-    await user.click(within(autoQa).getByRole("button", { name: "Enabled" }));
-
-    await user.click(screen.getByRole("tab", { name: "System" }));
-    expect(
-      screen.queryByRole("group", { name: "Auto QA" }),
-    ).not.toBeInTheDocument();
-
     expect(onSave).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
@@ -120,7 +110,6 @@ describe("SettingsDialog", () => {
     });
     expect(onSaveSystem).toHaveBeenCalledWith({
       ...systemDefaults,
-      autoQaEnabled: true,
       customSystemPrompt: "Keep changes concise.",
     });
     expect(onClose).toHaveBeenCalledOnce();
@@ -147,10 +136,6 @@ describe("SettingsDialog", () => {
             apiBaseUrl: "https://api.example.com",
           }}
           onSave={vi.fn()}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
           systemSettings={{
             ...systemDefaults,
             customSystemPrompt: "x".repeat(32_001),
@@ -191,10 +176,6 @@ describe("SettingsDialog", () => {
           onClose={vi.fn()}
           settings={validSettings}
           onSave={vi.fn()}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
           systemSettings={systemDefaults}
           onSaveSystem={onSaveSystem}
         />
@@ -226,10 +207,6 @@ describe("SettingsDialog", () => {
           onClose={onClose}
           settings={aiDefaults}
           onSave={vi.fn()}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
           systemSettings={systemDefaults}
           onSaveSystem={vi.fn()}
         />
@@ -240,73 +217,5 @@ describe("SettingsDialog", () => {
     expect(close).toHaveClass("z-20", "size-8");
     await user.click(close);
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it("requires the active turn to stop before changing runtimes", () => {
-    render(
-      <TooltipProvider>
-        <SettingsDialog
-          isOpen
-          onClose={vi.fn()}
-          settings={{ ...aiDefaults, runtime: "localCli" }}
-          onSave={vi.fn()}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
-          systemSettings={systemDefaults}
-          onSaveSystem={vi.fn()}
-          runtimeChangeLocked
-        />
-      </TooltipProvider>,
-    );
-
-    expect(screen.getByRole("button", { name: "API" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Local CLI" })).toBeDisabled();
-    expect(
-      screen.getByText(
-        "Stop the active turn before switching runtimes or CLI agents.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("does not save a stale full-permission toggle after a task starts", async () => {
-    const user = userEvent.setup();
-    const onSaveSystem = vi.fn();
-    const validSettings = {
-      ...aiDefaults,
-      apiKey: "test-key",
-      apiBaseUrl: "https://api.example.com",
-    };
-    const renderDialog = (runtimeChangeLocked: boolean) => (
-      <TooltipProvider>
-        <SettingsDialog
-          isOpen
-          onClose={vi.fn()}
-          settings={validSettings}
-          onSave={vi.fn()}
-          webSearchSettings={webSearchDefaults}
-          onSaveWebSearch={vi.fn()}
-          assetSearchSettings={assetSearchDefaults}
-          onSaveAssetSearch={vi.fn()}
-          systemSettings={systemDefaults}
-          onSaveSystem={onSaveSystem}
-          runtimeChangeLocked={runtimeChangeLocked}
-        />
-      </TooltipProvider>
-    );
-    const view = render(renderDialog(false));
-    await user.click(screen.getByRole("tab", { name: "Advanced" }));
-    const permissions = screen.getByRole("group", {
-      name: "Enable full permissions",
-    });
-    await user.click(
-      within(permissions).getByRole("button", { name: "Enabled" }),
-    );
-
-    view.rerender(renderDialog(true));
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(onSaveSystem).toHaveBeenCalledWith(systemDefaults);
   });
 });

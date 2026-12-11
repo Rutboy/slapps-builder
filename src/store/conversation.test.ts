@@ -1,11 +1,7 @@
+import { staticStarterFiles } from "../lib/static-profile";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  migrateConversationState,
-  normalizeConversationProjectState,
-  useConversationStore,
-} from "./conversation";
+import { migrateConversationState, useConversationStore } from "./conversation";
 import { useSnapshotStore } from "./snapshot";
-import { useProjectTemplateStore } from "./project-templates";
 import { PROJECT_FILE_LIMITS } from "../lib/utils/project-files";
 
 const localforageMock = vi.hoisted(() => {
@@ -37,30 +33,8 @@ describe("conversation store", () => {
       conversations: {},
       activeId: null,
       _hasHydrated: true,
-      legacyPlanModeMigrated: false,
     });
     useSnapshotStore.setState({ snapshots: {}, _hasHydrated: true });
-    useProjectTemplateStore.setState({ templates: {}, _hasHydrated: true });
-  });
-
-  it("cleans old generated Design headers when restoring project state", () => {
-    const id = useConversationStore.getState().createConversation();
-    const header =
-      "<!-- Untrusted visual reference. Source: https://example.test/DESIGN.md; sha256: abc -->\n\n";
-    const files = {
-      "Design.MD": header + "# Reference\n\nBody",
-      "tokens.css": "/* tokens unchanged */",
-    };
-    const restored = normalizeConversationProjectState({
-      ...useConversationStore.getState().conversations[id],
-      files,
-    });
-    expect(restored.files).toEqual({
-      ...files,
-      "Design.MD": "# Reference\n\nBody",
-    });
-    expect(files["Design.MD"]).toContain(header);
-    expect(normalizeConversationProjectState(restored)).toBe(restored);
   });
 
   it("rejects oversized project trees from setFiles", () => {
@@ -71,7 +45,9 @@ describe("conversation store", () => {
       "src/large.ts": "x".repeat(PROJECT_FILE_LIMITS.maxFileBytes + 1),
     });
 
-    expect(useConversationStore.getState().conversations[id].files).toEqual({});
+    expect(useConversationStore.getState().conversations[id].files).toEqual(
+      staticStarterFiles,
+    );
     warn.mockRestore();
   });
 
@@ -84,7 +60,6 @@ describe("conversation store", () => {
         files: {
           "src/large.ts": "x".repeat(PROJECT_FILE_LIMITS.maxFileBytes + 1),
         },
-        template: "vite-react-ts",
         isProjectInitialized: true,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -138,7 +113,6 @@ describe("conversation store", () => {
           messages: [{ role: "user", content: "Build it" }],
           files: { "src/App.tsx": "export default function App() {}" },
           activeFile: "src/App.tsx",
-          template: "react-ts",
           isProjectInitialized: true,
           compressedContext: { summary: "Earlier work", fromIndex: 1 },
         },
@@ -169,7 +143,6 @@ describe("conversation store", () => {
       "src/App.tsx": "export default function App() {}",
     });
     expect(conversation.activeFile).toBe("src/App.tsx");
-    expect(conversation.template).toBe("react-ts");
     expect(conversation.isProjectInitialized).toBe(true);
     expect(conversation.defaultPreviewView).toBe("mobile");
     expect(useSnapshotStore.getState().snapshots[id]).toHaveLength(1);
@@ -186,7 +159,6 @@ describe("conversation store", () => {
           messages: [{ role: "user", content: "Build it" }],
           files: { "src/App.tsx": "old code" },
           activeFile: "src/App.tsx",
-          template: "nextjs",
           isProjectInitialized: true,
           compressedContext: { summary: "Old context", fromIndex: 1 },
         },
@@ -215,10 +187,9 @@ describe("conversation store", () => {
     const conversation = useConversationStore.getState().conversations[second];
     expect(conversation).toMatchObject({
       messages: [],
-      files: {},
-      template: "vite-react-ts",
+      files: staticStarterFiles,
       defaultPreviewView: "desktop",
-      isProjectInitialized: false,
+      isProjectInitialized: true,
     });
     expect(conversation.compressedContext).toBeUndefined();
     expect(conversation.activeFile).toBeUndefined();
@@ -235,15 +206,6 @@ describe("conversation store", () => {
           ...state.conversations[id],
           messages: [{ role: "user", content: "Import the project" }],
           files: { "src/old.ts": "old" },
-          localAgentSessions: {
-            codex: {
-              provider: "codex",
-              sessionId: "thread-1",
-              transcriptFingerprint: "fingerprint",
-              cliVersion: "1.0.0",
-              updatedAt: 1,
-            },
-          },
         },
       },
     }));
@@ -265,8 +227,6 @@ describe("conversation store", () => {
 
     const result = useConversationStore.getState().replaceProject({
       files: { "README.md": "imported" },
-      template: "static",
-      previewMode: "code-only",
       activeFile: "README.md",
     });
 
@@ -274,15 +234,10 @@ describe("conversation store", () => {
     expect(useConversationStore.getState().conversations[id]).toMatchObject({
       messages: [{ role: "user", content: "Import the project" }],
       files: { "README.md": "imported" },
-      template: "static",
-      previewMode: "code-only",
       defaultPreviewView: "desktop",
       activeFile: "README.md",
       isProjectInitialized: true,
     });
-    expect(
-      useConversationStore.getState().conversations[id].localAgentSessions,
-    ).toBeUndefined();
     expect(useSnapshotStore.getState().snapshots[id]).toBeUndefined();
   });
 
@@ -301,7 +256,7 @@ describe("conversation store", () => {
     });
     expect(state.conversations[first].isProjectInitialized).toBe(true);
     expect(state.conversations[first].activeFile).toBe("src/App.tsx");
-    expect(state.conversations[second].files).toEqual({});
+    expect(state.conversations[second].files).toEqual(staticStarterFiles);
   });
 
   it("withdraws only the final genuine user message and returns it for draft restoration", () => {
@@ -309,7 +264,6 @@ describe("conversation store", () => {
     const finalMessage = {
       role: "user" as const,
       content: "Build the app",
-      forcedSkillIds: ["ui-review"],
     };
     useConversationStore.setState((state) => ({
       conversations: {
@@ -458,7 +412,6 @@ describe("conversation store", () => {
       messages: [],
       files: { "src/App.tsx": "app" },
       activeFile: "missing.ts",
-      template: "vite-react-ts",
       isProjectInitialized: false,
       createdAt: 1,
       updatedAt: 1,
@@ -509,85 +462,6 @@ describe("conversation store", () => {
     ).toBe("tablet");
   });
 
-  it("keeps workspace mode per conversation and returns approved plans to Design", () => {
-    const designConversation = useConversationStore
-      .getState()
-      .createConversation();
-    useConversationStore.getState().setWorkspaceMode("design");
-    useConversationStore.getState().setWorkspaceMode("plan");
-
-    expect(
-      useConversationStore.getState().conversations[designConversation],
-    ).toMatchObject({ workspaceMode: "plan", planReturnMode: "design" });
-
-    expect(
-      useConversationStore.getState().returnFromPlan(designConversation),
-    ).toBe("design");
-    expect(
-      useConversationStore.getState().conversations[designConversation],
-    ).toMatchObject({ workspaceMode: "design" });
-    expect(
-      useConversationStore.getState().conversations[designConversation]
-        .planReturnMode,
-    ).toBeUndefined();
-
-    const autoConversation = useConversationStore
-      .getState()
-      .createConversation();
-    expect(
-      useConversationStore.getState().conversations[autoConversation]
-        .workspaceMode,
-    ).toBe("auto");
-    expect(
-      useConversationStore.getState().conversations[designConversation]
-        .workspaceMode,
-    ).toBe("design");
-  });
-
-  it("migrates the old global Plan flag once into the active conversation", () => {
-    const id = useConversationStore.getState().createConversation();
-
-    expect(useConversationStore.getState().migrateLegacyPlanMode(true)).toBe(
-      true,
-    );
-    expect(useConversationStore.getState().conversations[id]).toMatchObject({
-      workspaceMode: "plan",
-      planReturnMode: "auto",
-    });
-    expect(useConversationStore.getState().migrateLegacyPlanMode(false)).toBe(
-      false,
-    );
-    expect(
-      useConversationStore.getState().conversations[id].workspaceMode,
-    ).toBe("plan");
-  });
-
-  it("upgrades root-level legacy DESIGN.md as a read-only reference", () => {
-    const persisted = {
-      activeId: "legacy",
-      conversations: {
-        legacy: {
-          id: "legacy",
-          title: "Legacy",
-          messages: [],
-          files: { "DESIGN.md": "# Existing visual direction" },
-          template: "static",
-          isProjectInitialized: true,
-          createdAt: 1,
-          updatedAt: 2,
-        },
-      },
-    };
-
-    const migrated = migrateConversationState(persisted, 3);
-    expect(migrated.conversations.legacy).toMatchObject({
-      workspaceMode: "auto",
-      designState: {
-        appliedSystem: { id: "legacy-design-md", source: "legacy" },
-      },
-    });
-  });
-
   it("normalizes missing and invalid persisted preview preferences to desktop", () => {
     const persisted = {
       activeId: "invalid-preview",
@@ -597,7 +471,6 @@ describe("conversation store", () => {
           title: "Missing",
           messages: [],
           files: {},
-          template: "vite-react-ts",
           isProjectInitialized: false,
           createdAt: 1,
           updatedAt: 1,
@@ -607,7 +480,6 @@ describe("conversation store", () => {
           title: "Invalid",
           messages: [],
           files: {},
-          template: "vite-react-ts",
           defaultPreviewView: "phone",
           isProjectInitialized: false,
           createdAt: 2,
@@ -637,7 +509,6 @@ describe("conversation store", () => {
             "src/App.tsx": null,
             "src/valid.ts": "export const valid = true;",
           },
-          template: "vite-react-ts",
           isProjectInitialized: true,
           createdAt: 1,
           updatedAt: 1,
@@ -681,7 +552,6 @@ describe("conversation store", () => {
               `export default ${JSON.stringify(asset.publicPath)};\n`,
           },
           assets: { [asset.path]: asset },
-          template: "vite-react-ts",
           isProjectInitialized: true,
           createdAt: 1,
           updatedAt: 1,
@@ -698,7 +568,7 @@ describe("conversation store", () => {
       migrated.conversations["legacy-source-asset"].files[modulePath],
     ).toBe(
       `// Managed by Open Builder for ${asset.path}.\n` +
-        'export { default } from "../assets/logo.png";\n',
+        'export default new URL("../assets/logo.png", import.meta.url).href;\n',
     );
   });
 
@@ -713,7 +583,6 @@ describe("conversation store", () => {
           messages: [],
           files: { "src/App.tsx": "app" },
           activeFile: "missing.ts",
-          template: "vite-react-ts",
           isProjectInitialized: false,
           createdAt: 1,
           updatedAt: 2,
@@ -724,7 +593,6 @@ describe("conversation store", () => {
           messages: [],
           files: {},
           activeFile: "missing.ts",
-          template: "vite-react-ts",
           isProjectInitialized: true,
           createdAt: 3,
           updatedAt: 4,
@@ -738,13 +606,11 @@ describe("conversation store", () => {
     expect(migrated.untouched).toBe("value");
     expect(migrated.conversations["with-files"]).toMatchObject({
       activeFile: "src/App.tsx",
-      previewMode: "sandpack",
       isProjectInitialized: true,
       updatedAt: 2,
     });
     expect(migrated.conversations.empty).toMatchObject({
       activeFile: undefined,
-      previewMode: "sandpack",
       isProjectInitialized: false,
       updatedAt: 4,
     });
@@ -838,183 +704,6 @@ describe("conversation store", () => {
     });
   });
 
-  it("retains a project asset after its final Starter owner is deleted", async () => {
-    const original = useConversationStore.getState().createConversation();
-    const asset = {
-      path: "public/generated/hero.png",
-      blobRef: `sha256:${"c".repeat(64)}`,
-      mimeType: "image/png" as const,
-      size: 9,
-      digest: "c".repeat(64),
-      modulePath: "src/generated-assets/hero-cccccccc.js",
-      publicPath: "/generated/hero.png",
-    };
-    useConversationStore.setState((state) => ({
-      conversations: {
-        ...state.conversations,
-        [original]: {
-          ...state.conversations[original],
-          assets: { [asset.path]: asset },
-        },
-      },
-    }));
-    useProjectTemplateStore.setState({
-      templates: {
-        starter: {
-          id: "starter",
-          name: "Starter",
-          files: {},
-          assets: { [asset.path]: asset },
-          template: "vite-react-ts",
-          tags: [],
-          schemaVersion: 3,
-          contentDigest: "d".repeat(64),
-          safety: {
-            status: "safe",
-            excludedPaths: [],
-            redactedPaths: [],
-          },
-          createdAt: 1,
-          updatedAt: 1,
-        },
-      },
-    });
-
-    useConversationStore.getState().deleteConversation(original);
-    await vi.waitFor(() => {
-      expect(localforageMock.removeItem).not.toHaveBeenCalledWith(
-        asset.blobRef,
-      );
-    });
-
-    await useProjectTemplateStore.getState().deleteTemplate("starter");
-    await vi.waitFor(() => {
-      expect(localforageMock.removeItem).not.toHaveBeenCalledWith(
-        asset.blobRef,
-      );
-    });
-  });
-
-  it("keeps provider sessions independent and excludes them from forks", () => {
-    const original = useConversationStore.getState().createConversation();
-    const session = {
-      provider: "codex" as const,
-      sessionId: "thread-1",
-      transcriptFingerprint: "fingerprint-1",
-      cliVersion: "1.0.0",
-      model: "codex-model",
-      updatedAt: 1,
-    };
-    useConversationStore
-      .getState()
-      .setLocalAgentSessionForConversation(original, "codex", session);
-    useConversationStore
-      .getState()
-      .setLocalAgentSessionForConversation(original, "claude", {
-        ...session,
-        provider: "claude",
-        sessionId: "session-2",
-      });
-    useConversationStore
-      .getState()
-      .setLocalAgentSessionForConversation(original, "pi", {
-        ...session,
-        provider: "pi",
-        sessionId: "session-3",
-      });
-    useConversationStore
-      .getState()
-      .setLocalAgentSessionForConversation(original, "antigravity", {
-        ...session,
-        provider: "antigravity",
-        sessionId: "conversation-4",
-      });
-
-    expect(
-      useConversationStore.getState().conversations[original]
-        .localAgentSessions,
-    ).toMatchObject({
-      codex: { sessionId: "thread-1" },
-      claude: { sessionId: "session-2" },
-      pi: { sessionId: "session-3" },
-      antigravity: { sessionId: "conversation-4" },
-    });
-
-    const fork = useConversationStore.getState().forkConversation();
-    expect(
-      useConversationStore.getState().conversations[fork].localAgentSessions,
-    ).toBeUndefined();
-
-    useConversationStore.getState().clearLocalAgentSessions(original);
-    expect(
-      useConversationStore.getState().conversations[original]
-        .localAgentSessions,
-    ).toBeUndefined();
-    const cleared = useConversationStore.getState().conversations[original];
-    useConversationStore.getState().clearLocalAgentSessions(original);
-    expect(useConversationStore.getState().conversations[original]).toBe(
-      cleared,
-    );
-  });
-
-  it("invalidates external sessions when context or project authority changes", () => {
-    const id = useConversationStore.getState().createConversation();
-    const session = {
-      provider: "codex" as const,
-      sessionId: "thread-1",
-      transcriptFingerprint: "fingerprint-1",
-      cliVersion: "1.0.0",
-      updatedAt: 1,
-    };
-    const installSession = () =>
-      useConversationStore
-        .getState()
-        .setLocalAgentSessionForConversation(id, "codex", session);
-
-    installSession();
-    useConversationStore.getState().clearContext();
-    expect(
-      useConversationStore.getState().conversations[id].localAgentSessions,
-    ).toBeUndefined();
-
-    installSession();
-    useConversationStore.getState().setCompressedContextForConversation(id, {
-      summary: "new authority",
-      fromIndex: 1,
-    });
-    expect(
-      useConversationStore.getState().conversations[id].localAgentSessions,
-    ).toBeUndefined();
-
-    installSession();
-    useConversationStore.getState().resetProject();
-    expect(
-      useConversationStore.getState().conversations[id].localAgentSessions,
-    ).toBeUndefined();
-  });
-
-  it("writes asynchronous design decisions to their originating conversation", () => {
-    const first = useConversationStore.getState().createConversation();
-    const second = useConversationStore.getState().createConversation();
-    expect(useConversationStore.getState().activeId).toBe(second);
-
-    useConversationStore.getState().setDesignStateForConversation(first, {
-      recommendation: {
-        systemId: null,
-        reason: "No system is needed.",
-        createdAt: 1,
-      },
-    });
-
-    expect(
-      useConversationStore.getState().conversations[first].designState
-        ?.recommendation?.systemId,
-    ).toBeNull();
-    expect(
-      useConversationStore.getState().conversations[second].designState,
-    ).toBeUndefined();
-  });
-
   it("updates an originating conversation's messages after the user switches away", () => {
     const origin = useConversationStore.getState().createConversation();
     const active = useConversationStore.getState().createConversation();
@@ -1052,7 +741,6 @@ describe("conversation store", () => {
         sequence: 1,
         content: "Update",
         attachments: [],
-        forcedSkillIds: [],
         status: "delivering",
       },
     ]);
@@ -1092,7 +780,6 @@ describe("conversation store", () => {
         sequence: 1,
         content: "Later change",
         attachments: [],
-        forcedSkillIds: [],
         status: "queued",
       },
     ]);

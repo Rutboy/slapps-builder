@@ -1,3 +1,4 @@
+import { conversationBranchStates } from "../conversation/branches";
 import { getAttachmentBlob } from "../attachments/store";
 import { useConversationStore } from "../../store/conversation";
 import type { ProjectAsset, ProjectAssets, ProjectFiles } from "../../types";
@@ -160,32 +161,22 @@ export async function materializeStagedProjectAssets(
 export async function releaseMaterializedProjectAssets(
   assets: ProjectAssets,
 ): Promise<void> {
-  const [{ useSnapshotStore }, { useProjectTemplateStore }] = await Promise.all(
-    [import("../../store/snapshot"), import("../../store/project-templates")],
-  );
+  const { useSnapshotStore } = await import("../../store/snapshot");
   await releaseUnreferencedProjectAssetBlobs(
     Object.values(assets).map((asset) => asset.blobRef),
     () => {
       const conversations = useConversationStore.getState();
       const snapshots = useSnapshotStore.getState();
-      const templates = useProjectTemplateStore.getState();
-      if (
-        !conversations._hasHydrated ||
-        !snapshots._hasHydrated ||
-        !templates._hasHydrated
-      ) {
+      if (!conversations._hasHydrated || !snapshots._hasHydrated) {
         return null;
       }
       return [
-        ...Object.values(conversations.conversations).map(
-          (conversation) => conversation.assets,
+        ...Object.values(conversations.conversations).flatMap((conversation) =>
+          conversationBranchStates(conversation).map(({ assets }) => assets),
         ),
         ...Object.values(snapshots.snapshots)
           .flat()
           .map((snapshot) => snapshot.assets),
-        ...Object.values(templates.templates).map(
-          (template) => template.assets,
-        ),
       ];
     },
   );

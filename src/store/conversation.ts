@@ -2,26 +2,18 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import localforage from "localforage";
 import { useSnapshotStore } from "./snapshot";
-import { useProjectTemplateStore } from "./project-templates";
-import { useProjectDesignWorkspaceStore } from "./project-design-workspace";
 import { runMigrations, type MigrationStep } from "./utils/migrate";
 import type {
   Conversation,
   PendingUserInstruction,
   CompressedContext,
-  LocalAgentProvider,
-  LocalAgentSessionRef,
   Message,
-  ConversationDesignState,
-  WorkspaceMode,
-  ProjectPreviewMode,
   ProjectAsset,
   ProjectAssets,
   ProjectFiles,
   PreviewView,
 } from "../types";
 import { normalizePreviewView } from "../types";
-import { removeDesignReferenceHeaders } from "../lib/design-systems/reference-header";
 import {
   normalizeProjectFiles,
   validateProjectFiles,
@@ -47,10 +39,9 @@ import {
   canonicalSnapshotMessageId,
 } from "../lib/conversation/branches";
 import { findAssistantGroupEnd } from "../lib/utils/message-navigation";
-import { staticProfile, staticStarterFiles } from "../lib/static-profile";
+import { staticStarterFiles } from "../lib/static-profile";
 
 const CONVERSATION_STORE_VERSION = 7;
-const DEFAULT_PROJECT_TEMPLATE = staticProfile ? "static" : "vite-react-ts";
 
 function attachmentMessages(conversation: Conversation | undefined): Message[] {
   if (!conversation) return [];
@@ -71,12 +62,7 @@ function retainedProjectAssetCollections(conversationState: {
   _hasHydrated: boolean;
 }): readonly (ProjectAssets | undefined)[] | null {
   const snapshots = useSnapshotStore.getState();
-  const templates = useProjectTemplateStore.getState();
-  if (
-    !conversationState._hasHydrated ||
-    !snapshots._hasHydrated ||
-    !templates._hasHydrated
-  ) {
+  if (!conversationState._hasHydrated || !snapshots._hasHydrated) {
     return null;
   }
   return [
@@ -86,16 +72,13 @@ function retainedProjectAssetCollections(conversationState: {
     ...Object.values(snapshots.snapshots)
       .flat()
       .map((snapshot) => snapshot.assets),
-    ...Object.values(templates.templates).map((template) => template.assets),
   ];
 }
 
 export function normalizeConversationProjectState<T extends Conversation>(
   conversation: T,
 ): T {
-  let files = removeDesignReferenceHeaders(
-    normalizeProjectFiles(conversation.files),
-  );
+  let files = normalizeProjectFiles(conversation.files);
   let assets = normalizeProjectAssets(conversation.assets);
   if (Object.keys(assets).length > 0) {
     try {
@@ -119,54 +102,15 @@ export function normalizeConversationProjectState<T extends Conversation>(
       ? conversation.activeFile
       : paths[0];
   const isProjectInitialized = paths.length > 0;
-  const previewMode: ProjectPreviewMode =
-    conversation.previewMode === "code-only" ? "code-only" : "sandpack";
   const defaultPreviewView = normalizePreviewView(
     conversation.defaultPreviewView,
   );
-  const workspaceMode: WorkspaceMode =
-    conversation.workspaceMode === "plan" ||
-    conversation.workspaceMode === "design"
-      ? conversation.workspaceMode
-      : "auto";
-  const planReturnMode =
-    workspaceMode === "plan"
-      ? conversation.planReturnMode === "design"
-        ? "design"
-        : "auto"
-      : undefined;
-  const rootDesignPath = paths.find(
-    (path) => !path.includes("/") && path.toLowerCase() === "design.md",
-  );
-  const designState =
-    conversation.designState ??
-    (rootDesignPath
-      ? {
-          selectedSystem: {
-            id: "legacy-design-md",
-            name: rootDesignPath,
-            source: "legacy" as const,
-            version: "legacy",
-          },
-          appliedSystem: {
-            id: "legacy-design-md",
-            name: rootDesignPath,
-            source: "legacy" as const,
-            version: "legacy",
-          },
-        }
-      : undefined);
-
   if (
     conversation.activeFile === activeFile &&
     conversation.files === files &&
     conversation.isProjectInitialized === isProjectInitialized &&
-    conversation.previewMode === previewMode &&
     conversation.defaultPreviewView === defaultPreviewView &&
-    conversation.workspaceMode === workspaceMode &&
-    conversation.planReturnMode === planReturnMode &&
-    conversation.assets === assets &&
-    conversation.designState === designState
+    conversation.assets === assets
   ) {
     return conversation;
   }
@@ -176,12 +120,8 @@ export function normalizeConversationProjectState<T extends Conversation>(
     files,
     activeFile,
     assets,
-    previewMode,
     defaultPreviewView,
     isProjectInitialized,
-    workspaceMode,
-    planReturnMode,
-    designState,
   } as T;
 }
 
@@ -285,7 +225,6 @@ interface ConversationState {
   conversations: Record<string, Conversation>;
   activeId: string | null;
   _hasHydrated: boolean;
-  legacyPlanModeMigrated: boolean;
 
   ensureWritableBranch: (id: string) => string | undefined;
   checkoutSnapshot: (id: string, snapshotId: string) => void;
@@ -295,19 +234,8 @@ interface ConversationState {
   addConversation: (conversation: Conversation) => string;
   deleteConversation: (id: string) => void;
   switchConversation: (id: string) => void;
-  setWorkspaceMode: (mode: WorkspaceMode) => void;
   setDefaultPreviewView: (view: PreviewView) => void;
   setDefaultPreviewViewForConversation: (id: string, view: PreviewView) => void;
-  returnFromPlan: (id?: string) => Exclude<WorkspaceMode, "plan">;
-  setDesignState: (
-    updater: Updater<ConversationDesignState | undefined>,
-  ) => void;
-  setDesignStateForConversation: (
-    id: string,
-    updater: Updater<ConversationDesignState | undefined>,
-  ) => void;
-  migrateLegacyPlanMode: (enabled: boolean) => boolean;
-
   forkConversation: () => string;
   setPendingUserInstructions: (
     id: string,
@@ -338,12 +266,9 @@ interface ConversationState {
   replaceProject: (input: {
     files: ProjectFiles;
     assets?: ProjectAssets;
-    template: string;
-    previewMode: ProjectPreviewMode;
     activeFile?: string;
   }) => { ok: true } | { ok: false; error: string };
   setActiveFile: (path: string) => void;
-  setTemplate: (updater: Updater<string>) => void;
   clearContext: () => void;
   resetProject: () => void;
   setCompressedContext: (ctx: CompressedContext) => void;
@@ -351,14 +276,6 @@ interface ConversationState {
     id: string,
     ctx: CompressedContext,
   ) => void;
-  setLocalAgentSessionForConversation: (
-    id: string,
-    provider: LocalAgentProvider,
-    session: LocalAgentSessionRef | undefined,
-  ) => void;
-  /** Drop every provider's session after the transcript is edited, so no
-   * stale fingerprint can ever match again. */
-  clearLocalAgentSessions: (id: string) => void;
   renameConversation: (id: string, title: string) => void;
   pinConversation: (id: string) => void;
   unpinConversation: (id: string) => void;
@@ -406,7 +323,6 @@ export const useConversationStore = create<ConversationState>()(
         conversations: {},
         activeId: null,
         _hasHydrated: false,
-        legacyPlanModeMigrated: false,
 
         ensureWritableBranch: (id) => {
           const conversation = get().conversations[id];
@@ -452,9 +368,7 @@ export const useConversationStore = create<ConversationState>()(
           );
           if (!snapshot)
             throw new Error("The requested project version no longer exists.");
-          const files = removeDesignReferenceHeaders(
-            store.reconstructFiles(id, snapshotId),
-          );
+          const files = store.reconstructFiles(id, snapshotId);
           const assets = store.reconstructAssets(id, snapshotId);
           // Save dirty work before moving the cursor, never overwrite a version.
           if (!initial.checkout)
@@ -494,7 +408,6 @@ export const useConversationStore = create<ConversationState>()(
                 files,
                 assets,
                 compressedContext: undefined,
-                localAgentSessions: undefined,
                 pendingUserInstructions: [],
                 activeBranchId: branchId,
                 checkout: { branchId, snapshotId, messageId },
@@ -533,11 +446,10 @@ export const useConversationStore = create<ConversationState>()(
               [id]: {
                 ...conversation,
                 ...branch.state,
-                files: removeDesignReferenceHeaders(branch.state.files),
+                files: branch.state.files,
                 activeBranchId: branchId,
                 checkout: undefined,
                 checkoutEpoch: (conversation.checkoutEpoch ?? 0) + 1,
-                localAgentSessions: undefined,
                 pendingUserInstructions: [],
                 updatedAt: Date.now(),
               },
@@ -551,13 +463,10 @@ export const useConversationStore = create<ConversationState>()(
             id,
             title: DEFAULT_TITLE,
             messages: [],
-            files: staticProfile ? { ...staticStarterFiles } : {},
+            files: { ...staticStarterFiles },
             assets: {},
-            template: DEFAULT_PROJECT_TEMPLATE,
-            previewMode: "sandpack",
             defaultPreviewView: "desktop",
-            isProjectInitialized: staticProfile,
-            workspaceMode: "auto",
+            isProjectInitialized: true,
             createdAt: Date.now(),
             updatedAt: Date.now(),
           };
@@ -615,26 +524,8 @@ export const useConversationStore = create<ConversationState>()(
             files: src ? { ...src.files } : {},
             assets: src ? { ...(src.assets ?? {}) } : {},
             activeFile: src?.activeFile,
-            template: src?.template ?? DEFAULT_PROJECT_TEMPLATE,
-            previewMode: src?.previewMode ?? "sandpack",
             defaultPreviewView: normalizePreviewView(src?.defaultPreviewView),
             isProjectInitialized: src?.isProjectInitialized ?? false,
-            workspaceMode: src?.workspaceMode ?? "auto",
-            planReturnMode: src?.planReturnMode,
-            designState: src?.designState
-              ? {
-                  ...src.designState,
-                  selectedSystem: src.designState.selectedSystem
-                    ? { ...src.designState.selectedSystem }
-                    : undefined,
-                  appliedSystem: src.designState.appliedSystem
-                    ? { ...src.designState.appliedSystem }
-                    : undefined,
-                  recommendation: src.designState.recommendation
-                    ? { ...src.designState.recommendation }
-                    : undefined,
-                }
-              : undefined,
             compressedContext: normalizeStoredCompressedContext(
               src?.compressedContext,
             ),
@@ -650,7 +541,6 @@ export const useConversationStore = create<ConversationState>()(
 
         deleteConversation: (id) => {
           const current = get();
-          useProjectDesignWorkspaceStore.getState().clearConversation(id);
           const deletedAssets = current.conversations[id]
             ? conversationBranchStates(current.conversations[id]).map(
                 (branch) => branch.assets,
@@ -686,16 +576,6 @@ export const useConversationStore = create<ConversationState>()(
               console.warn("Failed to release project assets:", error);
             });
           }
-          void import("../lib/design/review-jobs/runner")
-            .then(({ designReviewJobRunner }) => {
-              designReviewJobRunner.removeConversation(id);
-            })
-            .catch((error) => {
-              console.warn(
-                "Failed to clear conversation Design Reviews:",
-                error,
-              );
-            });
         },
 
         switchConversation: (id) => {
@@ -703,34 +583,6 @@ export const useConversationStore = create<ConversationState>()(
           if (previousId && previousId !== id)
             get().cancelUserInstructions(previousId);
           set({ activeId: id });
-        },
-
-        setWorkspaceMode: (mode) => {
-          if (staticProfile && mode !== "auto") return;
-          set((state) => {
-            const id = state.activeId;
-            const conversation = id ? state.conversations[id] : undefined;
-            if (!id || !conversation || conversation.workspaceMode === mode) {
-              return state;
-            }
-            const currentMode = conversation.workspaceMode ?? "auto";
-            return {
-              conversations: {
-                ...state.conversations,
-                [id]: {
-                  ...conversation,
-                  workspaceMode: mode,
-                  planReturnMode:
-                    mode === "plan"
-                      ? currentMode === "design"
-                        ? "design"
-                        : "auto"
-                      : undefined,
-                  updatedAt: Date.now(),
-                },
-              },
-            };
-          });
         },
 
         setDefaultPreviewView: (view) => {
@@ -760,75 +612,6 @@ export const useConversationStore = create<ConversationState>()(
               },
             };
           });
-        },
-
-        returnFromPlan: (requestedId) => {
-          const state = get();
-          const id = requestedId ?? state.activeId;
-          const conversation = id ? state.conversations[id] : undefined;
-          const returnMode =
-            conversation?.planReturnMode === "design" ? "design" : "auto";
-          if (!id || !conversation) return returnMode;
-          set((current) => ({
-            conversations: {
-              ...current.conversations,
-              [id]: {
-                ...current.conversations[id],
-                workspaceMode: returnMode,
-                planReturnMode: undefined,
-                updatedAt: Date.now(),
-              },
-            },
-          }));
-          return returnMode;
-        },
-
-        setDesignState: (updater) => {
-          const id = get().activeId;
-          if (id) get().setDesignStateForConversation(id, updater);
-        },
-
-        setDesignStateForConversation: (id, updater) => {
-          set((state) => {
-            const conversation = state.conversations[id];
-            if (!conversation) return state;
-            return {
-              conversations: {
-                ...state.conversations,
-                [id]: {
-                  ...conversation,
-                  designState: applyUpdater(updater, conversation.designState),
-                  updatedAt: Date.now(),
-                },
-              },
-            };
-          });
-        },
-
-        migrateLegacyPlanMode: (enabled) => {
-          const state = get();
-          if (state.legacyPlanModeMigrated) return false;
-          const id = state.activeId;
-          set((current) => {
-            const conversation = id ? current.conversations[id] : undefined;
-            return {
-              legacyPlanModeMigrated: true,
-              ...(enabled && id && conversation
-                ? {
-                    conversations: {
-                      ...current.conversations,
-                      [id]: {
-                        ...conversation,
-                        workspaceMode: "plan" as const,
-                        planReturnMode: "auto" as const,
-                        updatedAt: Date.now(),
-                      },
-                    },
-                  }
-                : {}),
-            };
-          });
-          return enabled && !!id;
         },
 
         setPendingUserInstructions: (id, updater) => {
@@ -1146,13 +929,7 @@ export const useConversationStore = create<ConversationState>()(
           return { ok: true };
         },
 
-        replaceProject: ({
-          files,
-          assets = {},
-          template,
-          previewMode,
-          activeFile,
-        }) => {
+        replaceProject: ({ files, assets = {}, activeFile }) => {
           const activeId = get().activeId;
           if (!activeId || !get().conversations[activeId]) {
             return { ok: false, error: "No active conversation." };
@@ -1184,7 +961,6 @@ export const useConversationStore = create<ConversationState>()(
           const paths = Object.keys(preparedFiles);
           const nextActiveFile =
             activeFile && activeFile in preparedFiles ? activeFile : paths[0];
-          useProjectDesignWorkspaceStore.getState().clearConversation(activeId);
           useSnapshotStore.getState().deleteSnapshotsForConversation(activeId);
           set((state) => {
             const conversation = state.conversations[activeId];
@@ -1205,13 +981,9 @@ export const useConversationStore = create<ConversationState>()(
                   checkoutEpoch: (conversation.checkoutEpoch ?? 0) + 1,
                   files: { ...preparedFiles },
                   assets: { ...preparedAssets },
-                  template,
-                  previewMode,
                   defaultPreviewView: "desktop",
                   activeFile: nextActiveFile,
                   isProjectInitialized: paths.length > 0,
-                  localAgentSessions: undefined,
-                  designState: undefined,
                   updatedAt: Date.now(),
                 },
               },
@@ -1256,7 +1028,6 @@ export const useConversationStore = create<ConversationState>()(
                   ...conv,
                   messages: [],
                   compressedContext: undefined,
-                  localAgentSessions: undefined,
                   updatedAt: Date.now(),
                 },
               },
@@ -1267,7 +1038,6 @@ export const useConversationStore = create<ConversationState>()(
         resetProject: () => {
           const activeId = get().activeId;
           if (!activeId || !get().conversations[activeId]) return;
-          useProjectDesignWorkspaceStore.getState().clearConversation(activeId);
           const previousAssets = conversationBranchStates(
             get().conversations[activeId],
           ).map((branch) => branch.assets);
@@ -1286,16 +1056,12 @@ export const useConversationStore = create<ConversationState>()(
                   checkoutEpoch: (conv.checkoutEpoch ?? 0) + 1,
                   pendingUserInstructions: [],
                   messages: [],
-                  files: staticProfile ? { ...staticStarterFiles } : {},
+                  files: { ...staticStarterFiles },
                   assets: {},
-                  template: DEFAULT_PROJECT_TEMPLATE,
-                  previewMode: "sandpack",
                   defaultPreviewView: "desktop",
-                  isProjectInitialized: staticProfile,
+                  isProjectInitialized: true,
                   compressedContext: undefined,
-                  localAgentSessions: undefined,
                   activeFile: undefined,
-                  designState: undefined,
                   updatedAt: Date.now(),
                 },
               },
@@ -1310,23 +1076,6 @@ export const useConversationStore = create<ConversationState>()(
               console.warn("Failed to release project assets:", error);
             });
           }
-        },
-
-        setTemplate: (updater) => {
-          set((s) => {
-            if (!s.activeId || !s.conversations[s.activeId]) return s;
-            const conv = s.conversations[s.activeId];
-            return {
-              conversations: {
-                ...s.conversations,
-                [s.activeId]: {
-                  ...conv,
-                  template: applyUpdater(updater, conv.template),
-                  updatedAt: Date.now(),
-                },
-              },
-            };
-          });
         },
 
         setCompressedContext: (ctx) => {
@@ -1346,49 +1095,6 @@ export const useConversationStore = create<ConversationState>()(
                 [id]: {
                   ...conv,
                   compressedContext: normalizedContext,
-                  localAgentSessions: undefined,
-                  updatedAt: Date.now(),
-                },
-              },
-            };
-          });
-        },
-
-        setLocalAgentSessionForConversation: (id, provider, session) => {
-          set((state) => {
-            const conversation = state.conversations[id];
-            if (!conversation) return state;
-            const localAgentSessions = {
-              ...(conversation.localAgentSessions ?? {}),
-            };
-            if (session) localAgentSessions[provider] = session;
-            else delete localAgentSessions[provider];
-            return {
-              conversations: {
-                ...state.conversations,
-                [id]: {
-                  ...conversation,
-                  localAgentSessions:
-                    Object.keys(localAgentSessions).length > 0
-                      ? localAgentSessions
-                      : undefined,
-                  updatedAt: Date.now(),
-                },
-              },
-            };
-          });
-        },
-
-        clearLocalAgentSessions: (id) => {
-          set((state) => {
-            const conversation = state.conversations[id];
-            if (!conversation?.localAgentSessions) return state;
-            return {
-              conversations: {
-                ...state.conversations,
-                [id]: {
-                  ...conversation,
-                  localAgentSessions: undefined,
                   updatedAt: Date.now(),
                 },
               },
@@ -1482,7 +1188,6 @@ export const useConversationStore = create<ConversationState>()(
       partialize: (state) => ({
         conversations: state.conversations,
         activeId: state.activeId,
-        legacyPlanModeMigrated: state.legacyPlanModeMigrated,
       }),
       migrate: (persisted, version) =>
         migrateConversationState(persisted, version),

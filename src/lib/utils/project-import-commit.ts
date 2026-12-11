@@ -4,12 +4,7 @@ import {
   releaseMaterializedProjectAssets,
 } from "../project-assets/import";
 import { digestProjectSnapshot } from "../project-runtime/snapshot";
-import { assessProjectRuntime } from "../project-runtime/capabilities";
-import {
-  isStaticAssetPath,
-  staticProfile,
-  staticProjectError,
-} from "../static-profile";
+import { isStaticAssetPath, staticProjectError } from "../static-profile";
 import {
   PROJECT_ASSET_LIMITS,
   stageProjectAsset,
@@ -21,7 +16,7 @@ import type {
   StagedProjectImport,
 } from "./project-import";
 
-/** Local integrity checks precede durable writes; compilation belongs to preview. */
+/** Verify the staged source before writing a project or its assets. */
 export async function commitImportedProject(
   project: StagedProjectImport,
   options: { signal?: AbortSignal; isCurrent: () => boolean },
@@ -63,7 +58,7 @@ export async function commitImportedProject(
     let totalBytes = checked.stats.totalBytes;
     for (const asset of stagedAssets) {
       assertCurrent();
-      if (staticProfile && !isStaticAssetPath(asset.path))
+      if (!isStaticAssetPath(asset.path))
         throw new Error(
           `Unsupported asset path in the static profile: ${asset.path}`,
         );
@@ -93,11 +88,8 @@ export async function commitImportedProject(
       throw new Error(
         `Project files are too large in total (max ${PROJECT_FILE_LIMITS.maxTotalBytes} bytes).`,
       );
-    const capabilities = assessProjectRuntime(files);
-    if (staticProfile) {
-      const error = staticProjectError(files);
-      if (error) throw new Error(error);
-    }
+    const error = staticProjectError(files);
+    if (error) throw new Error(error);
     const materialized = await materializeStagedProjectAssets(
       stagedAssets,
       files,
@@ -111,12 +103,9 @@ export async function commitImportedProject(
       messages: [],
       files: materialized.files,
       assets,
-      template: staticProfile ? "static" : capabilities.template,
-      previewMode: staticProfile ? "sandpack" : capabilities.previewMode,
       activeFile: project.activeFile,
       isProjectInitialized: true,
       defaultPreviewView: "desktop",
-      workspaceMode: "auto",
       createdAt: now,
       updatedAt: now,
     });

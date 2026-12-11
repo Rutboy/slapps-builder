@@ -1,7 +1,7 @@
+import { staticProjectError } from "./lib/static-profile";
 import {
   captureConversationIdentity,
   isConversationIdentityCurrent,
-  reconcileConversation,
 } from "./lib/conversation/branches";
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import { ExternalLink, Globe2 } from "lucide-react";
@@ -17,28 +17,10 @@ import { useTheme } from "./hooks/useTheme";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
 import { useCommandPaletteActions } from "./hooks/useCommandPaletteActions";
 import { useConversationStore } from "./store/conversation";
-import { useSettingsStore } from "./store/settings";
-import { useProjectTemplateLibraryUi } from "./store/project-template-library-ui";
 import { useT } from "./i18n";
 import { type ProjectFileChangeGuard } from "./lib/utils/project-file-change";
 import type { StagedProjectImport } from "./lib/utils/project-import";
 import { commitImportedProject } from "./lib/utils/project-import-commit";
-import type {
-  Attachment,
-  DesignRecommendation,
-  DesignSelectionContext,
-  DesignSystemRef,
-} from "./types";
-import {
-  compileCustomDesignSystem,
-  decideDesignSystem,
-  hasExplicitDesignSystemReplacementIntent,
-  type CustomDesignSystemDraft,
-} from "./lib/design-systems/ai";
-import type { StagedDesignSystemImport } from "./lib/design-systems/importer";
-import { sameDesignSystemReference } from "./lib/design/tokens";
-import { staticProfile } from "./lib/static-profile";
-
 const CodeViewer = lazy(() =>
   import("./components/StaticCodeViewer").then(({ StaticCodeViewer }) => ({
     default: StaticCodeViewer,
@@ -49,12 +31,6 @@ const SettingsDialog = lazy(() =>
     default: module.SettingsDialog,
   })),
 );
-const ProjectTemplateDialog = lazy(() =>
-  import("./components/chat/ProjectTemplateDialog").then((module) => ({
-    default: module.ProjectTemplateDialog,
-  })),
-);
-
 export default function App() {
   const t = useT();
   const activeId = useConversationStore((s) => s.activeId);
@@ -65,65 +41,10 @@ export default function App() {
   const setFilesForConversation = useConversationStore(
     (s) => s.setFilesForConversation,
   );
-  const migrateLegacyPlanMode = useConversationStore(
-    (s) => s.migrateLegacyPlanMode,
-  );
-  const projectTemplateLibraryOpen = useProjectTemplateLibraryUi(
-    (state) => state.open,
-  );
   const layout = useAppLayout();
   const isMobile = layout === "mobile";
   const isTablet = layout === "tablet";
   useTheme();
-
-  useEffect(() => {
-    if (staticProfile) return;
-    const loadMcpRuntime = () => import("./lib/mcp/connection-manager");
-    const isMcpCallback =
-      window.location.pathname
-        .replace(/\/$/, "")
-        .endsWith("/mcp/oauth/callback") ||
-      new URLSearchParams(window.location.search).get(
-        "open_builder_mcp_oauth_callback",
-      ) === "1";
-    if (isMcpCallback) {
-      void loadMcpRuntime()
-        .then((runtime) => runtime.handleMcpOAuthCallbackFromLocation())
-        .catch((error) => {
-          console.error("MCP OAuth callback failed:", error);
-        });
-    }
-    const closeMcp = () => {
-      void loadMcpRuntime().then((runtime) =>
-        runtime.getMcpConnectionManager().closeAll(),
-      );
-    };
-    const handleMcpOAuthMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data as { type?: string; serverId?: string } | null;
-      if (
-        data?.type !== "open-builder:mcp-oauth-complete" ||
-        typeof data.serverId !== "string"
-      ) {
-        return;
-      }
-      void import("./store/mcp")
-        .then(({ useMcpStore }) => useMcpStore.persist.rehydrate())
-        .then(async () => {
-          const runtime = await loadMcpRuntime();
-          return runtime
-            .getMcpConnectionManager()
-            .reconnectServer(data.serverId!);
-        });
-    };
-    window.addEventListener("beforeunload", closeMcp);
-    window.addEventListener("message", handleMcpOAuthMessage);
-    return () => {
-      window.removeEventListener("beforeunload", closeMcp);
-      window.removeEventListener("message", handleMcpOAuthMessage);
-      closeMcp();
-    };
-  }, []);
 
   const didInitConversation = useRef(false);
   useEffect(() => {
@@ -146,17 +67,6 @@ export default function App() {
     createConversation,
   ]);
 
-  useEffect(() => {
-    if (!hasHydrated || !activeId) return;
-    const settingsState = useSettingsStore.getState();
-    const migrated = migrateLegacyPlanMode(
-      settingsState.system.planModeEnabled,
-    );
-    if (migrated || settingsState.system.planModeEnabled) {
-      settingsState.setPlanMode(false);
-    }
-  }, [activeId, hasHydrated, migrateLegacyPlanMode]);
-
   const {
     files,
     setFiles,
@@ -168,20 +78,14 @@ export default function App() {
     setIsGenerating,
     settings,
     hasConfiguredModelRuntime,
-    localCliStatusNotice,
     isSettingsOpen,
     setIsSettingsOpen,
     handleSaveSettings,
-    webSearchSettings,
-    handleSaveWebSearchSettings,
-    assetSearchSettings,
-    handleSaveAssetSearchSettings,
     systemSettings,
     handleSaveSystemSettings,
     defaultPreviewView,
-    setTemplate,
-    sandpackKey,
-    restartSandpack,
+    previewRevision,
+    reloadPreview,
     isProjectInitialized,
     projectIdentity,
   } = useAppState();
@@ -197,22 +101,14 @@ export default function App() {
     renameFile,
     moveFile,
     compressContext,
-    review,
-    healthCheck,
     withdrawLastUserMessage,
     invalidateGenerator,
     isThinkingStreaming,
-    runtimeWaitMessage,
-    generateUtilityText,
   } = useGenerator({
     settings,
-    webSearchSettings,
-    assetSearchSettings,
     setMessages,
     setFiles,
     setIsGenerating,
-    setTemplate,
-    restartSandpack,
   });
 
   const handleCodeFileChange = useCallback(
@@ -276,7 +172,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    restartSandpack();
+    reloadPreview();
   }, [activeId]);
 
   useGlobalShortcuts({
@@ -300,345 +196,6 @@ export default function App() {
     compressContext,
     messagesEmpty: messages.length === 0,
   });
-
-  const commitDesignSystemForConversation = useCallback(
-    async (input: {
-      conversationId: string;
-      expectedReference: DesignSystemRef;
-      recommendation?: DesignRecommendation;
-      requireSelected?: boolean;
-    }): Promise<{ changed: boolean; reference: DesignSystemRef }> => {
-      const initial =
-        useConversationStore.getState().conversations[input.conversationId];
-      if (!initial) throw new Error("The project is unavailable.");
-      const identity = captureConversationIdentity(initial);
-      const { applyDesignSystemToConversation } =
-        await import("./lib/design-systems/application");
-      const snapshot = (conversationId: string) => {
-        const state = useConversationStore.getState();
-        const conversation = state.conversations[conversationId];
-        if (!conversation) return undefined;
-        return {
-          conversationId,
-          revision: conversation,
-          isCurrent:
-            state.activeId === conversationId &&
-            isConversationIdentityCurrent(identity, conversation),
-          files: conversation.files,
-          designState: conversation.designState,
-        };
-      };
-      const application = await applyDesignSystemToConversation(input, {
-        conversation: {
-          read: snapshot,
-          commit: (mutation) => {
-            let committed: ReturnType<typeof snapshot>;
-            useConversationStore.setState((state) => {
-              const current = state.conversations[mutation.conversationId];
-              if (
-                !current ||
-                state.activeId !== mutation.conversationId ||
-                current !== mutation.expectedRevision
-              ) {
-                return state;
-              }
-              const next = reconcileConversation(
-                {
-                  ...current,
-                  files: { ...mutation.files },
-                  designState: mutation.designState,
-                  isProjectInitialized: Object.keys(mutation.files).length > 0,
-                  updatedAt: Math.max(Date.now(), current.updatedAt + 1),
-                },
-                current,
-              );
-              committed = {
-                conversationId: mutation.conversationId,
-                revision: next,
-                isCurrent: true,
-                files: next.files,
-                designState: next.designState,
-              };
-              return {
-                conversations: {
-                  ...state.conversations,
-                  [mutation.conversationId]: next,
-                },
-              };
-            });
-            if (!committed) {
-              throw new Error(
-                "The Conversation changed before the Design system commit.",
-              );
-            }
-            return committed;
-          },
-          restore: (mutation) => {
-            let restored: ReturnType<typeof snapshot>;
-            useConversationStore.setState((state) => {
-              const current = state.conversations[mutation.conversationId];
-              if (
-                !current ||
-                state.activeId !== mutation.conversationId ||
-                current !== mutation.expectedRevision
-              ) {
-                return state;
-              }
-              const next = reconcileConversation(
-                {
-                  ...current,
-                  files: { ...mutation.files },
-                  designState: mutation.designState,
-                  isProjectInitialized: Object.keys(mutation.files).length > 0,
-                  updatedAt: Math.max(Date.now(), current.updatedAt + 1),
-                },
-                current,
-              );
-              restored = {
-                conversationId: mutation.conversationId,
-                revision: next,
-                isCurrent: true,
-                files: next.files,
-                designState: next.designState,
-              };
-              return {
-                conversations: {
-                  ...state.conversations,
-                  [mutation.conversationId]: next,
-                },
-              };
-            });
-            if (!restored) {
-              throw new Error(
-                "The Conversation changed before Design system rollback.",
-              );
-            }
-            return restored;
-          },
-        },
-      });
-      return {
-        changed: application.changed,
-        reference: application.reference,
-      };
-    },
-    [],
-  );
-
-  const handleGenerate = useCallback(
-    async (
-      prompt: string,
-      attachments?: Attachment[],
-      options?: {
-        forcedSkillIds?: string[];
-        designSelection?: DesignSelectionContext;
-      },
-    ) => {
-      const state = useConversationStore.getState();
-      const conversation = state.activeId
-        ? state.conversations[state.activeId]
-        : undefined;
-      const conversationId = conversation?.id;
-      const requestIdentity = conversation
-        ? captureConversationIdentity(conversation)
-        : null;
-      const requestIsCurrent = () =>
-        !!requestIdentity &&
-        useConversationStore.getState().activeId === conversationId &&
-        isConversationIdentityCurrent(
-          requestIdentity,
-          conversationId
-            ? useConversationStore.getState().conversations[conversationId]
-            : undefined,
-        );
-      const explicitReplacementIntent =
-        hasExplicitDesignSystemReplacementIntent(prompt);
-      const shouldResolveDesignSystem =
-        conversation?.workspaceMode === "design" &&
-        ((!conversation.designState?.selectedSystem &&
-          !conversation.designState?.appliedSystem) ||
-          (explicitReplacementIntent &&
-            (!!conversation.designState?.appliedSystem ||
-              conversation.designState?.recommendation?.systemId === null)));
-      const runOptions = { ...options } as NonNullable<
-        Parameters<typeof generate>[2]
-      >;
-      const selectionConversation = conversation;
-      const prepareRun =
-        shouldResolveDesignSystem && selectionConversation
-          ? async () => {
-              const designStateBeforeSelection =
-                selectionConversation.designState;
-              let attemptedAutoSelection: DesignSystemRef | undefined;
-              try {
-                const systemLanguage =
-                  useSettingsStore.getState().system.language;
-                const result = await decideDesignSystem(
-                  {
-                    brief: prompt,
-                    attachmentNames: (attachments ?? []).map(
-                      (attachment) => attachment.name,
-                    ),
-                    projectFiles: selectionConversation.files,
-                    appliedSystem:
-                      selectionConversation.designState?.appliedSystem,
-                    language:
-                      systemLanguage === "en" ||
-                      (systemLanguage === "system" &&
-                        !navigator.language.startsWith("zh"))
-                        ? "en"
-                        : "zh",
-                  },
-                  generateUtilityText,
-                );
-                if (!conversationId || !requestIsCurrent()) {
-                  return;
-                }
-                const latest =
-                  useConversationStore.getState().conversations[conversationId];
-                if (!latest) return;
-                if (latest.designState !== designStateBeforeSelection) {
-                  // A manual selection made while the automatic decision was
-                  // running wins without being rewritten by stale model output.
-                  return;
-                }
-                if (result.action === "keep") {
-                  useConversationStore
-                    .getState()
-                    .setDesignStateForConversation(
-                      conversationId,
-                      (current) => ({
-                        ...current,
-                        selectedSystem:
-                          current?.appliedSystem ?? result.selectedSystem,
-                        recommendation: result.recommendation,
-                        autoSelectionError: false,
-                      }),
-                    );
-                  return;
-                }
-                if (result.action === "none" || !result.selectedSystem) {
-                  useConversationStore
-                    .getState()
-                    .setDesignStateForConversation(
-                      conversationId,
-                      (current) => ({
-                        ...current,
-                        selectedSystem: undefined,
-                        recommendation: result.recommendation,
-                        autoSelectionError: false,
-                      }),
-                    );
-                  return;
-                }
-
-                attemptedAutoSelection = result.selectedSystem;
-                useConversationStore
-                  .getState()
-                  .setDesignStateForConversation(conversationId, (current) => ({
-                    ...current,
-                    selectedSystem: result.selectedSystem,
-                    recommendation: result.recommendation,
-                    autoSelectionError: false,
-                  }));
-                if (latest.isProjectInitialized) {
-                  await commitDesignSystemForConversation({
-                    conversationId,
-                    expectedReference: result.selectedSystem,
-                    recommendation: result.recommendation,
-                    requireSelected: true,
-                  });
-                  runOptions.designExpectedChangeModes = ["migrate"];
-                }
-              } catch (error) {
-                console.warn(
-                  "Unable to resolve an automatic Design system:",
-                  error,
-                );
-                if (conversationId && requestIsCurrent()) {
-                  useConversationStore
-                    .getState()
-                    .setDesignStateForConversation(
-                      conversationId,
-                      (current) => {
-                        if (
-                          attemptedAutoSelection &&
-                          (!sameDesignSystemReference(
-                            current?.selectedSystem,
-                            attemptedAutoSelection,
-                          ) ||
-                            current?.selectedSystem?.source !==
-                              attemptedAutoSelection.source)
-                        ) {
-                          // A user selected or cleared a different system while
-                          // the automatic package was loading. Their choice is
-                          // authoritative and must survive this failed attempt.
-                          return current;
-                        }
-                        return {
-                          ...designStateBeforeSelection,
-                          autoSelectionError: true,
-                        };
-                      },
-                    );
-                }
-              }
-            }
-          : undefined;
-
-      if (prepareRun) runOptions.prepareRun = prepareRun;
-      await generate(prompt, attachments, runOptions);
-    },
-    [commitDesignSystemForConversation, generate, generateUtilityText],
-  );
-
-  const handleCompileDesignSystem = useCallback(
-    (draft: CustomDesignSystemDraft): Promise<StagedDesignSystemImport> =>
-      compileCustomDesignSystem(draft, generateUtilityText),
-    [generateUtilityText],
-  );
-
-  const handleApplyDesignSystem = useCallback(
-    async (systemId: string) => {
-      if (isGenerating) return;
-      const state = useConversationStore.getState();
-      const conversationId = state.activeId;
-      const conversation = conversationId
-        ? state.conversations[conversationId]
-        : undefined;
-      const selectedSystem = conversation?.designState?.selectedSystem;
-      if (
-        !conversationId ||
-        !conversation ||
-        !conversation.isProjectInitialized ||
-        selectedSystem?.id !== systemId
-      ) {
-        return;
-      }
-      const application = await commitDesignSystemForConversation({
-        conversationId,
-        expectedReference: selectedSystem,
-        requireSelected: true,
-      });
-      if (!application.changed) return;
-      if (useConversationStore.getState().activeId !== conversationId) return;
-      const current =
-        useConversationStore.getState().conversations[conversationId];
-      if (current?.designState?.appliedSystem?.id !== systemId) return;
-      invalidateGenerator();
-      void generate(
-        `The explicitly selected Design system "${systemId}" is already applied to the current project. Read the root DESIGN.md and tokens.css, then reshape the existing UI to follow that contract. Preserve working behavior and report any shared or responsive elements changed beyond the selected system application.`,
-        undefined,
-        { skipAutoQa: true, designExpectedChangeModes: ["migrate"] },
-      );
-    },
-    [
-      commitDesignSystemForConversation,
-      generate,
-      invalidateGenerator,
-      isGenerating,
-    ],
-  );
 
   if (!hasHydrated) {
     return (
@@ -671,8 +228,8 @@ export default function App() {
         onDeleteFile={deleteFile}
         onMoveFile={moveFile}
         defaultPreviewView={defaultPreviewView}
-        sandpackKey={sandpackKey}
-        onReloadPreview={restartSandpack}
+        previewRevision={previewRevision}
+        onReloadPreview={reloadPreview}
         isGenerating={isGenerating}
       />
     </Suspense>
@@ -750,26 +307,21 @@ export default function App() {
       messages={messages}
       isGenerating={isGenerating}
       isThinkingStreaming={isThinkingStreaming}
-      runtimeWaitMessage={runtimeWaitMessage}
       hasConfiguredModelRuntime={hasConfiguredModelRuntime}
-      localCliStatusNotice={localCliStatusNotice}
-      onGenerate={handleGenerate}
+      onGenerate={generate}
       onEnqueueInstruction={enqueueInstruction}
       onStop={stop}
       onOpenSettings={() => setIsSettingsOpen(true)}
       onSetFiles={(nextFiles) => setFiles(nextFiles)}
       onImportProject={handleImportProject}
-      onReloadPreview={restartSandpack}
+      onReloadPreview={reloadPreview}
       isProjectInitialized={isProjectInitialized}
+      projectSupportsGeneration={!staticProjectError(files)}
       showInlinePreview={isMobile}
       inlineWorkspace={projectWorkspace}
       onCompressContext={compressContext}
       onRetry={retry}
       onContinue={continueTask}
-      onReview={review}
-      onHealthCheck={healthCheck}
-      onApplyDesignSystem={handleApplyDesignSystem}
-      onCompileDesignSystem={handleCompileDesignSystem}
       onContextClear={invalidateGenerator}
       onProjectReset={invalidateGenerator}
       onWithdrawLastMessage={withdrawLastUserMessage}
@@ -785,11 +337,6 @@ export default function App() {
       />
 
       <CommandPalette actions={paletteActions} />
-      {!staticProfile && projectTemplateLibraryOpen && (
-        <Suspense fallback={null}>
-          <ProjectTemplateDialog />
-        </Suspense>
-      )}
 
       {isSettingsOpen && (
         <Suspense fallback={null}>
@@ -798,13 +345,8 @@ export default function App() {
             onClose={() => setIsSettingsOpen(false)}
             settings={settings}
             onSave={handleSaveSettings}
-            webSearchSettings={webSearchSettings}
-            onSaveWebSearch={handleSaveWebSearchSettings}
-            assetSearchSettings={assetSearchSettings}
-            onSaveAssetSearch={handleSaveAssetSearchSettings}
             systemSettings={systemSettings}
             onSaveSystem={handleSaveSystemSettings}
-            runtimeChangeLocked={isGenerating}
           />
         </Suspense>
       )}

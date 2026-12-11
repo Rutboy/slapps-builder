@@ -22,14 +22,8 @@ import {
   ProjectArchiveAction,
   ProjectArchiveCard,
 } from "./chat/ProjectArchiveCard";
-import { staticProfile } from "../lib/static-profile";
-import { AskUserQuestionCard } from "./chat/AskUserQuestionCard";
 import { GeneratingIndicator } from "./chat/GeneratingIndicator";
 import { SettingsWarning } from "./chat/SettingsWarning";
-import {
-  LocalCliStatusNotice,
-  type LocalCliStatusNoticeValue,
-} from "./chat/LocalCliStatusNotice";
 import { SessionListOverlay } from "./chat/SessionListOverlay";
 import { ResetProjectConfirmDialog } from "./chat/ResetProjectConfirmDialog";
 import {
@@ -41,10 +35,8 @@ import { useRollback } from "../hooks/useRollback";
 import { getMergedMessageStartIndex } from "../lib/utils/message-navigation";
 import { findWithdrawableUserMessageIndex } from "../lib/utils/merge-messages";
 import { useConversationStore } from "../store/conversation";
-import { useInteractiveStore } from "../store/interactive";
 import { useProjectPermissionStore } from "../store/project-permission";
 import { useSnapshotStore, selectVisibleSnapshots } from "../store/snapshot";
-import { discardPendingSandpackFileChanges } from "./code-viewer/sandpack-file-changes";
 import {
   deleteAttachment,
   deleteAttachmentsForMessages,
@@ -60,17 +52,13 @@ import type {
   ProjectFiles,
   ProjectSnapshot,
   Attachment,
-  DesignSelectionContext,
   PendingUserInstruction,
 } from "../types";
-import { useDesignSelectionStore } from "../store/design-selection";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type {
   ProjectImportCommitResult,
   StagedProjectImport,
 } from "../lib/utils/project-import";
-import type { CustomDesignSystemDraft } from "../lib/design-systems/ai";
-import type { StagedDesignSystemImport } from "../lib/design-systems/importer";
 
 const EMPTY_SNAPSHOTS: ProjectSnapshot[] = [];
 const DiffModal = lazy(() =>
@@ -96,24 +84,11 @@ interface ChatInterfaceProps {
   messages: Message[];
   isGenerating: boolean;
   isThinkingStreaming?: boolean;
-  runtimeWaitMessage?: string | null;
   hasConfiguredModelRuntime: boolean;
-  localCliStatusNotice?: LocalCliStatusNoticeValue | null;
-  onGenerate: (
-    prompt: string,
-    attachments?: Attachment[],
-    options?: {
-      forcedSkillIds?: string[];
-      designSelection?: DesignSelectionContext;
-    },
-  ) => Promise<void>;
+  onGenerate: (prompt: string, attachments?: Attachment[]) => Promise<void>;
   onEnqueueInstruction?: (
     prompt: string,
     attachments?: Attachment[],
-    options?: {
-      forcedSkillIds?: string[];
-      designSelection?: DesignSelectionContext;
-    },
   ) => Promise<boolean>;
   onStop: () => void;
   onOpenSettings: () => void;
@@ -124,17 +99,12 @@ interface ChatInterfaceProps {
   ) => Promise<ProjectImportCommitResult> | ProjectImportCommitResult;
   onReloadPreview: () => void;
   isProjectInitialized: boolean;
+  projectSupportsGeneration?: boolean;
   showInlinePreview: boolean;
   inlineWorkspace?: ReactNode;
   onCompressContext: () => Promise<void>;
   onRetry: () => Promise<void>;
   onContinue: () => Promise<void>;
-  onReview: () => Promise<void>;
-  onHealthCheck: () => Promise<void>;
-  onApplyDesignSystem?: (id: string) => Promise<void> | void;
-  onCompileDesignSystem?: (
-    draft: CustomDesignSystemDraft,
-  ) => Promise<StagedDesignSystemImport>;
   onContextClear?: () => void;
   onProjectReset?: () => void;
   /** Atomically abort/remove the final genuine user message in the owner and
@@ -146,8 +116,6 @@ interface ChatInterfaceProps {
 export interface WithdrawnMessageDraft {
   content: string;
   attachments: Attachment[];
-  forcedSkillIds: string[];
-  designSelection?: DesignSelectionContext;
 }
 
 async function restoreAvailableAttachments(
@@ -182,9 +150,7 @@ export function ChatInterface({
   messages,
   isGenerating,
   isThinkingStreaming = false,
-  runtimeWaitMessage,
   hasConfiguredModelRuntime,
-  localCliStatusNotice = null,
   onGenerate,
   onEnqueueInstruction,
   onStop,
@@ -193,15 +159,12 @@ export function ChatInterface({
   onImportProject,
   onReloadPreview,
   isProjectInitialized,
+  projectSupportsGeneration = true,
   showInlinePreview,
   inlineWorkspace,
   onCompressContext,
   onRetry,
   onContinue,
-  onReview,
-  onHealthCheck,
-  onApplyDesignSystem = () => {},
-  onCompileDesignSystem,
   onContextClear,
   onProjectReset,
   onWithdrawLastMessage,
@@ -210,7 +173,6 @@ export function ChatInterface({
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [forcedSkillIds, setForcedSkillIds] = useState<string[]>([]);
   const [instructionSubmitError, setInstructionSubmitError] = useState<
     string | null
   >(null);
@@ -274,21 +236,10 @@ export function ChatInterface({
       frames.clear();
     };
   }, []);
-  const pendingQuestionnaire = useInteractiveStore((state) =>
-    state.pending.find(
-      (item) =>
-        item.kind === "question" && item.presentation === "questionnaire",
-    ),
-  );
-  const hasPendingInteractiveItem = useInteractiveStore(
-    (state) => state.pending.length > 0,
-  );
   const pendingProjectPermission = useProjectPermissionStore(
     (state) => state.pending,
   );
-  const hasPendingInteraction =
-    hasPendingInteractiveItem || pendingProjectPermission !== null;
-  const isQuestionnairePending = pendingQuestionnaire !== undefined;
+  const hasPendingInteraction = pendingProjectPermission !== null;
   const withdrawableUserMessageIndex = findWithdrawableUserMessageIndex(
     messages,
     mergedMessages,
@@ -298,18 +249,6 @@ export function ChatInterface({
     onWithdrawLastMessage && withdrawableUserMessageIndex !== null,
   );
   useEffect(() => {
-    if (!isQuestionnairePending) return;
-    const cancelQuestionnaire = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onStop();
-    };
-    document.addEventListener("keydown", cancelQuestionnaire);
-    return () => document.removeEventListener("keydown", cancelQuestionnaire);
-  }, [isQuestionnairePending, onStop]);
-  useEffect(() => {
-    setForcedSkillIds([]);
     setAttachmentRestoreWarning(null);
     setInstructionSubmitError(null);
     instructionSubmissionRef.current = null;
@@ -378,7 +317,6 @@ export function ChatInterface({
 
   const handleSlashCommand = useCallback(
     async (cmd: string) => {
-      if (isQuestionnairePending) return;
       setInput("");
       switch (cmd) {
         case "new":
@@ -423,7 +361,6 @@ export function ChatInterface({
           onContextClear?.();
           useConversationStore.getState().clearContext();
           setAttachments([]);
-          setForcedSkillIds([]);
           setRollbackConfirmId(null);
           setRollbackInfo(null);
           break;
@@ -432,12 +369,6 @@ export function ChatInterface({
           break;
         case "compact":
           onCompressContext();
-          break;
-        case "health":
-          if (!staticProfile) onHealthCheck();
-          break;
-        case "review":
-          if (!staticProfile) onReview();
           break;
         case "continue":
           onContinue();
@@ -449,8 +380,6 @@ export function ChatInterface({
     },
     [
       onCompressContext,
-      onHealthCheck,
-      onReview,
       onRetry,
       onContinue,
       onContextClear,
@@ -458,14 +387,10 @@ export function ChatInterface({
       messages,
       setRollbackConfirmId,
       setRollbackInfo,
-      isQuestionnairePending,
     ],
   );
 
   const handleResetProject = useCallback(async () => {
-    if (activeId) {
-      discardPendingSandpackFileChanges(activeId);
-    }
     try {
       const state = useConversationStore.getState();
       const retainedMessages = Object.values(state.conversations)
@@ -487,7 +412,6 @@ export function ChatInterface({
     }
     useConversationStore.getState().resetProject();
     setAttachments([]);
-    setForcedSkillIds([]);
     setRollbackConfirmId(null);
     setRollbackInfo(null);
     setDiffMessageId(null);
@@ -598,21 +522,6 @@ export function ChatInterface({
     );
     setInput(draft.content);
     setAttachments(restoredAttachments);
-    setForcedSkillIds([...draft.forcedSkillIds]);
-    if (conversationId) {
-      const currentConversation =
-        useConversationStore.getState().conversations[conversationId];
-      if (
-        draft.designSelection &&
-        currentConversation?.workspaceMode === "design"
-      ) {
-        useDesignSelectionStore
-          .getState()
-          .setSelection(conversationId, draft.designSelection);
-      } else {
-        useDesignSelectionStore.getState().clearSelection(conversationId);
-      }
-    }
     shouldAutoScrollRef.current = true;
   }, [
     activeId,
@@ -624,11 +533,9 @@ export function ChatInterface({
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (
-      isQuestionnairePending ||
+      !projectSupportsGeneration ||
       pendingProjectPermission !== null ||
-      (!input.trim() &&
-        attachments.length === 0 &&
-        forcedSkillIds.length === 0) ||
+      (!input.trim() && attachments.length === 0) ||
       instructionSubmissionRef.current
     )
       return;
@@ -636,13 +543,8 @@ export function ChatInterface({
       onOpenSettings();
       return;
     }
-    const prompt =
-      input.trim() ||
-      (forcedSkillIds.length > 0 && attachments.length === 0
-        ? t.chat.instructions.applySkills
-        : "");
+    const prompt = input.trim();
     const atts = [...attachments];
-    const forced = [...forcedSkillIds];
     setInstructionSubmitError(null);
     if (isGenerating) {
       const submission = Symbol("instruction submission");
@@ -652,9 +554,6 @@ export function ChatInterface({
         const accepted = await onEnqueueInstruction?.(
           prompt,
           atts.length ? atts : undefined,
-          {
-            forcedSkillIds: forced.length ? forced : undefined,
-          },
         );
         if (
           useConversationStore.getState().activeId !== activeId ||
@@ -667,7 +566,6 @@ export function ChatInterface({
         }
         setInput("");
         setAttachments([]);
-        setForcedSkillIds([]);
         setAttachmentRestoreWarning(null);
         shouldAutoScrollRef.current = true;
       } catch {
@@ -684,7 +582,6 @@ export function ChatInterface({
     }
     setInput("");
     setAttachments([]);
-    setForcedSkillIds([]);
     setAttachmentRestoreWarning(null);
     shouldAutoScrollRef.current = true;
 
@@ -694,23 +591,7 @@ export function ChatInterface({
       useConversationStore.getState().ensureWritableBranch(activeId);
     setRollbackInfo(null);
 
-    const activeConversation = activeId
-      ? useConversationStore.getState().conversations[activeId]
-      : undefined;
-    const designSelection =
-      activeId && activeConversation?.workspaceMode === "design"
-        ? useDesignSelectionStore.getState().selections[activeId]
-        : undefined;
-    // A design selection belongs to this one request. Clear it before the
-    // asynchronous generation starts so a withdrawal can restore it after an
-    // abort without a stale finally block erasing the restored selection.
-    if (activeId && designSelection) {
-      useDesignSelectionStore.getState().clearSelection(activeId);
-    }
-    await onGenerate(prompt, atts.length > 0 ? atts : undefined, {
-      forcedSkillIds: forced.length > 0 ? forced : undefined,
-      ...(designSelection ? { designSelection } : {}),
-    });
+    await onGenerate(prompt, atts.length ? atts : undefined);
   };
 
   const dismissInstruction = (id: string) => {
@@ -723,14 +604,12 @@ export function ChatInterface({
   };
 
   const editInstruction = async (instruction: PendingUserInstruction) => {
-    if (input.trim() || attachments.length > 0 || forcedSkillIds.length > 0)
-      return;
+    if (input.trim() || attachments.length > 0) return;
     const restored = await restoreAvailableAttachments(instruction.attachments);
     if (useConversationStore.getState().activeId !== instruction.conversationId)
       return;
     setInput(instruction.content);
     setAttachments(restored.attachments);
-    setForcedSkillIds([...instruction.forcedSkillIds]);
     setAttachmentRestoreWarning(
       restored.missingNames.length
         ? `${t.chat.attachmentErrors.readFailed}: ${restored.missingNames.join(", ")}`
@@ -741,7 +620,6 @@ export function ChatInterface({
   };
 
   const withdrawLabel = t.message.withdraw;
-  const questionnaireCloseLabel = t.chat.askQuestion.close;
 
   const renderMergedMessage = (
     msg: (typeof mergedMessages)[number],
@@ -772,7 +650,6 @@ export function ChatInterface({
             pendingEnded &&
             !input.trim() &&
             !attachments.length &&
-            !forcedSkillIds.length &&
             !isSubmittingInstruction,
           )
         : canWithdrawLastMessage);
@@ -811,7 +688,6 @@ export function ChatInterface({
           onRetry={onRetry}
           onOpenSettings={onOpenSettings}
           onCompressContext={onCompressContext}
-          onHealthCheck={staticProfile ? undefined : onHealthCheck}
           sourceAction={
             messageSnapshots.length > 0 ? (
               <ProjectArchiveAction
@@ -843,10 +719,7 @@ export function ChatInterface({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <div
-        className="contents"
-        inert={isQuestionnairePending || pendingProjectPermission !== null}
-      >
+      <div className="contents" inert={pendingProjectPermission !== null}>
         <ChatHeader
           isGenerating={isGenerating}
           onOpenSettings={onOpenSettings}
@@ -879,13 +752,6 @@ export function ChatInterface({
           {!hasConfiguredModelRuntime && (
             <SettingsWarning onOpenSettings={onOpenSettings} />
           )}
-
-          {hasConfiguredModelRuntime && localCliStatusNotice ? (
-            <LocalCliStatusNotice
-              notice={localCliStatusNotice}
-              onOpenSettings={onOpenSettings}
-            />
-          ) : null}
 
           {mergedMessages.length === 0 && hasConfiguredModelRuntime && (
             <EmptyState
@@ -949,11 +815,6 @@ export function ChatInterface({
                   labels={t.projectArchives}
                 />
               ))}
-          {isGenerating && runtimeWaitMessage && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {runtimeWaitMessage}
-            </p>
-          )}
           {isGenerating && !hasPendingInteraction && <GeneratingIndicator />}
 
           {rollbackError && (
@@ -1005,7 +866,8 @@ export function ChatInterface({
             onStop={onStop}
             isGenerating={isGenerating}
             isSubmitting={isSubmittingInstruction}
-            isQuestionnairePending={isQuestionnairePending}
+            isQuestionnairePending={pendingProjectPermission !== null}
+            projectSupportsGeneration={projectSupportsGeneration}
             attachmentRestoreWarning={attachmentRestoreWarning ?? undefined}
             messages={messages}
             attachments={attachments}
@@ -1013,10 +875,6 @@ export function ChatInterface({
             onImportProject={onImportProject}
             hasExistingProject={isProjectInitialized}
             onSlashCommand={handleSlashCommand}
-            forcedSkillIds={forcedSkillIds}
-            onForcedSkillIdsChange={setForcedSkillIds}
-            onApplyDesignSystem={onApplyDesignSystem}
-            onCompileDesignSystem={onCompileDesignSystem}
           />
         </div>
 
@@ -1136,26 +994,6 @@ export function ChatInterface({
           />
         )}
       </div>
-
-      {pendingQuestionnaire?.kind === "question" && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.chat.askQuestion.title}
-          className="absolute inset-0 z-40 flex items-center justify-center bg-background/80 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-2xl">
-            <AskUserQuestionCard
-              key={pendingQuestionnaire.toolCallId}
-              toolCallId={pendingQuestionnaire.toolCallId}
-              questions={pendingQuestionnaire.questions}
-              presentation="questionnaire"
-              onClose={onStop}
-              closeLabel={questionnaireCloseLabel}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -2,7 +2,6 @@ import type { ProjectFiles, FileChange } from "../ai/generator-types";
 import type { HostToolProjectPermissionResolution } from "../ai/host-tool-catalog";
 import { truncate } from "../utils/truncate";
 import { renamePathInProject, basename } from "./file-refs";
-import { fsReadEnvSchema, fsManageEnv, type ManageEnvOp } from "./env-tools";
 import {
   hasUnsafeProjectPathCharacters,
   isEnvironmentSecretPath,
@@ -10,25 +9,6 @@ import {
   projectFilesForModel,
   redactProjectFileSecrets,
 } from "../utils/project-file-policy";
-import {
-  applyOpenBuilderTemplateProfile,
-  isOpenBuilderTemplateName,
-  OPEN_BUILDER_TEMPLATE_MANIFEST_VERSION,
-  OPEN_BUILDER_TEMPLATE_NAMES,
-  preserveTemplateRuntimeDependencies,
-} from "./sandpack-template-manifest";
-import {
-  applyPrototypeStarter,
-  PROTOTYPE_RUNTIME_TEMPLATE,
-  PROTOTYPE_TEMPLATE_NAME,
-} from "../design/prototype-starter";
-
-type SandboxTemplateFile = string | { code: string };
-type SandboxTemplate = {
-  files: Record<string, SandboxTemplateFile>;
-};
-type SandboxTemplates = Record<string, SandboxTemplate>;
-
 export const FS_TOOL_LIMITS = {
   maxFileBytes: 2 * 1024 * 1024,
   maxReadFiles: 20,
@@ -181,7 +161,7 @@ function rejectProtectedGenericMutationPath(path: string): FsToolResult | null {
   if (path.toLowerCase() === "design-project.json") {
     return {
       result:
-        'Error: "design-project.json" is managed by update_project_design. Generic file tools may read it but cannot modify it.',
+        'Error: "design-project.json" is reserved project metadata. File tools may read it and cannot modify it.',
       changes: [],
     };
   }
@@ -220,132 +200,10 @@ function validateSearchPattern(pattern: unknown):
   return { ok: true, pattern };
 }
 
-let sandboxTemplatesPromise: Promise<SandboxTemplates> | null = null;
-
-async function loadSandboxTemplates(): Promise<SandboxTemplates> {
-  sandboxTemplatesPromise ??= import("@codesandbox/sandpack-react").then(
-    (mod) => mod.SANDBOX_TEMPLATES as SandboxTemplates,
-  );
-  return sandboxTemplatesPromise;
-}
-
-function isPackageJsonRecord(content: string): boolean {
-  try {
-    const parsed = JSON.parse(content);
-    return Boolean(
-      parsed && typeof parsed === "object" && !Array.isArray(parsed),
-    );
-  } catch {
-    return false;
-  }
-}
-
 export interface FsToolResult {
   result: string;
   changes: FileChange[];
-  /** When set, the generator replaces its entire files map with this object
-   *  (init_project semantics). */
   newFiles?: ProjectFiles;
-  /** When true, signal a full project template change (with the template name). */
-  templateChange?: { template: string };
-  /** When true, signal a dependency change (manage_dependencies semantics). */
-  dependenciesChanged?: boolean;
-}
-
-export async function fsInitProject(template: string): Promise<FsToolResult> {
-  const runtimeTemplate =
-    template === PROTOTYPE_TEMPLATE_NAME
-      ? PROTOTYPE_RUNTIME_TEMPLATE
-      : template;
-  if (!isOpenBuilderTemplateName(runtimeTemplate)) {
-    return {
-      result: `Error: unknown template "${template}". Use one of: ${[
-        ...OPEN_BUILDER_TEMPLATE_NAMES,
-        PROTOTYPE_TEMPLATE_NAME,
-      ].join(", ")}`,
-      changes: [],
-    };
-  }
-  const templates = await loadSandboxTemplates();
-  const tmpl = templates[runtimeTemplate];
-  if (!tmpl) {
-    return {
-      result: `Error: template "${template}" is unavailable in the installed Sandpack runtime`,
-      changes: [],
-    };
-  }
-  const newFiles: ProjectFiles = {};
-  const changes: FileChange[] = [];
-  for (const [path, file] of Object.entries(tmpl.files)) {
-    const normalizedPath = path.startsWith("/") ? path.slice(1) : path;
-    const code =
-      typeof file === "string" ? file : (file as { code: string }).code;
-    newFiles[normalizedPath] = code;
-    changes.push({ path: normalizedPath, action: "created" });
-  }
-  const appliedProfile = applyOpenBuilderTemplateProfile(
-    runtimeTemplate,
-    newFiles,
-  );
-  if (!appliedProfile.ok) {
-    return {
-      result: `Error: ${appliedProfile.error}`,
-      changes: [],
-    };
-  }
-  const initializedFiles =
-    template === PROTOTYPE_TEMPLATE_NAME
-      ? applyPrototypeStarter(newFiles)
-      : newFiles;
-  if (initializedFiles !== newFiles) {
-    changes.length = 0;
-    for (const path of Object.keys(initializedFiles)) {
-      changes.push({ path, action: "created" });
-    }
-  }
-  return {
-    result:
-      `OK — initialized project with template "${template}" (${Object.keys(initializedFiles).length} files); ` +
-      `applied Open Builder ${appliedProfile.status} dependency profile v${OPEN_BUILDER_TEMPLATE_MANIFEST_VERSION}`,
-    changes,
-    newFiles: initializedFiles,
-    templateChange: { template: runtimeTemplate },
-  };
-}
-
-export function fsManageDependencies(
-  packageJson: string,
-  files: ProjectFiles,
-): FsToolResult {
-  const checkedContent = validateProjectFileContent(packageJson);
-  if (!checkedContent.ok) {
-    return {
-      result: `Error: package_json ${checkedContent.error}`,
-      changes: [],
-    };
-  }
-  if (!isPackageJsonRecord(checkedContent.content)) {
-    return { result: "Error: invalid JSON in package_json", changes: [] };
-  }
-  const pkgPath =
-    Object.keys(files).find((p) => p.endsWith("package.json")) ||
-    "package.json";
-  const guarded = preserveTemplateRuntimeDependencies(
-    files[pkgPath],
-    checkedContent.content,
-  );
-  const action: FileChange["action"] =
-    pkgPath in files ? "modified" : "created";
-  return {
-    result:
-      `OK — ${action} ${pkgPath}, dependencies updated. Sandpack will restart.` +
-      (guarded.preservedDependencies.length > 0
-        ? ` Preserved Sandpack/Nodebox-compatible runtime dependencies: ${guarded.preservedDependencies.join(", ")}.`
-        : ""),
-    changes: [{ path: pkgPath, action }],
-    newFiles: { ...files, [pkgPath]: guarded.content },
-    dependenciesChanged: true,
-  };
 }
 
 export function fsListFiles(files: ProjectFiles): FsToolResult {
@@ -681,10 +539,6 @@ export async function dispatchFsTool(
   files: ProjectFiles,
 ): Promise<FsToolResult | null> {
   switch (name) {
-    case "init_project":
-      return fsInitProject(args.template);
-    case "manage_dependencies":
-      return fsManageDependencies(args.package_json, files);
     case "list_files":
       return fsListFiles(files);
     case "read_files":
@@ -705,15 +559,6 @@ export async function dispatchFsTool(
       return fsRenameFile(args.old_path, args.new_path, files);
     case "move_file":
       return fsMoveFile(args.path, args.target_dir ?? "", files);
-    case "read_env_schema":
-      return fsReadEnvSchema(files);
-    case "manage_env": {
-      const ops = Array.isArray(args.operations)
-        ? (args.operations as ManageEnvOp[])
-        : [];
-      const gen = args.generate_typed_env !== false;
-      return fsManageEnv(ops, gen, files);
-    }
     default:
       return null;
   }
@@ -724,25 +569,13 @@ export async function dispatchFsTool(
  * calls deliberately return undefined so the normal tool error is preserved
  * without opening a permission prompt. */
 export async function resolveProjectPermissionImpact(
-  name: "delete_file" | "rename_file" | "move_file" | "init_project",
+  name: "delete_file" | "rename_file" | "move_file",
   args: unknown,
   files: Readonly<ProjectFiles>,
 ): Promise<HostToolProjectPermissionResolution | undefined> {
   const outcome = await dispatchFsTool(name, args as any, { ...files });
   if (!outcome?.newFiles || outcome.result.startsWith("Error:")) {
     return undefined;
-  }
-
-  if (name === "init_project") {
-    if (Object.keys(files).length === 0) return undefined;
-    const affectedPaths = [
-      ...new Set([...Object.keys(files), ...Object.keys(outcome.newFiles)]),
-    ].sort((left, right) => left.localeCompare(right));
-    return Object.freeze({
-      scope: Object.freeze({ kind: "project" as const }),
-      affectedPaths: Object.freeze(affectedPaths),
-      affectedCount: affectedPaths.length,
-    });
   }
 
   const affectedPaths = [

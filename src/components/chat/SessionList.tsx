@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  LayoutTemplate,
-  MessageSquarePlus,
-  PanelLeftClose,
-  Search,
-} from "lucide-react";
+import { MessageSquarePlus, PanelLeftClose, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -15,8 +10,6 @@ import {
 } from "@/components/ui/tooltip";
 import { useConversationStore, DEFAULT_TITLE } from "../../store/conversation";
 import { useSettingsStore } from "../../store/settings";
-import { useProjectTemplateLibraryUi } from "../../store/project-template-library-ui";
-import { staticProfile } from "../../lib/static-profile";
 import {
   getNextVisibleCount,
   getVisibleListWindow,
@@ -48,7 +41,6 @@ export function SessionList({ onClose }: SessionListProps) {
   const unarchiveConversation = useConversationStore(
     (s) => s.unarchiveConversation,
   );
-  const openLibrary = useProjectTemplateLibraryUi((state) => state.openLibrary);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
@@ -162,47 +154,18 @@ export function SessionList({ onClose }: SessionListProps) {
       if (!conv || conv.messages.length === 0) return;
 
       const ai = useSettingsStore.getState().ai;
-      if (ai.runtime === "api" && (!ai.apiKey || !ai.apiBaseUrl || !ai.model))
-        return;
+      if (!ai.apiKey || !ai.apiBaseUrl || !ai.model) return;
 
       setRenamingId(convId);
       try {
         const { generateSmartTitle } =
           await import("../../lib/utils/smart-title");
-        const localText =
-          ai.runtime === "localCli"
-            ? await import("../../lib/local-agent/generator").then(
-                ({ runLocalTitleText }) => {
-                  const provider = ai.localAgent.provider;
-                  const preferences = ai.localAgent.preferences[provider];
-                  return (
-                    instructions: string,
-                    prompt: string,
-                    options?: { timeoutMs?: number; signal?: AbortSignal },
-                  ) =>
-                    runLocalTitleText(
-                      {
-                        provider,
-                        model: preferences.model,
-                        effort: preferences.effort,
-                      },
-                      instructions,
-                      prompt,
-                      options,
-                    );
-                },
-              )
-            : undefined;
-        const title = await generateSmartTitle(
-          conv.messages,
-          {
-            apiType: ai.apiType,
-            apiBaseUrl: ai.apiBaseUrl,
-            apiKey: ai.apiKey,
-            model: ai.model,
-          },
-          localText,
-        );
+        const title = await generateSmartTitle(conv.messages, {
+          apiType: ai.apiType,
+          apiBaseUrl: ai.apiBaseUrl,
+          apiKey: ai.apiKey,
+          model: ai.model,
+        });
         if (title) {
           renameConversation(convId, title);
         }
@@ -224,8 +187,6 @@ export function SessionList({ onClose }: SessionListProps) {
       onSelect={handleSelect}
       onRename={renameConversation}
       onSmartRename={handleSmartRename}
-      onSaveAsTemplate={openLibrary}
-      canSaveAsTemplate={Object.keys(conv.files).length > 0}
       pin={pinConversation}
       unpin={unpinConversation}
       archive={archiveConversation}
@@ -272,22 +233,6 @@ export function SessionList({ onClose }: SessionListProps) {
         </Tooltip>
         <h2 className="text-sm font-medium">{t.sessions.title}</h2>
         <div className="flex items-center gap-1">
-          {!staticProfile && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => openLibrary(activeId)}
-                  aria-label={t.sessions.templates.title}
-                >
-                  <LayoutTemplate size={17} aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t.sessions.templates.title}</TooltipContent>
-            </Tooltip>
-          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

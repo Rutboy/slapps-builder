@@ -25,7 +25,6 @@ describe("conversation thinking persistence", () => {
       conversations: {},
       activeId: null,
       _hasHydrated: true,
-      legacyPlanModeMigrated: true,
     });
   });
 

@@ -31,12 +31,7 @@ export function useMergedMessages(
         [
           {
             role: "user",
-            content:
-              instruction.content ||
-              (instruction.forcedSkillIds.length
-                ? t.chat.instructions.applySkills
-                : ""),
-            forcedSkillIds: instruction.forcedSkillIds,
+            content: instruction.content,
             metadata: {
               instructionId: instruction.id,
               attachments: instruction.attachments,

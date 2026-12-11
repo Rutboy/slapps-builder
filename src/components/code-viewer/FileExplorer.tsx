@@ -375,7 +375,7 @@ export function FileExplorer({
             onConfirm={confirmCreate}
             onCancel={cancelCreate}
             placeholder={
-              createState.type === "file" ? "filename.tsx" : "folder-name"
+              createState.type === "file" ? "filename.js" : "folder-name"
             }
             paddingLeft={BASE_PAD + INDENT}
             paddingRight={BASE_PAD}

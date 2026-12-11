@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { extname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { extname } from "node:path";
 
 const builder = "http://localhost:53193";
-const port = 53194;
 const maxSnapshotBytes = 12 * 1024 * 1024;
 const maxRequestBytes = 32 * 1024 * 1024;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -226,14 +224,5 @@ export function createStaticRuntime(builderOrigin = builder) {
         `<script src="${scope}${bridgeFile}" crossorigin="anonymous"></script>` +
         html.slice(prefix.length),
     );
-  });
-}
-
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  createStaticRuntime().listen(port, "127.0.0.1", () => {
-    console.log(`Static runtime on http://127.0.0.1:${port}`);
   });
 }

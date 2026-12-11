@@ -1,12 +1,6 @@
 import { Button } from "@/components/ui/button";
-import {
-  BriefcaseBusiness,
-  CheckCheck,
-  Coffee,
-  LayoutTemplate,
-} from "lucide-react";
+import { BriefcaseBusiness, CheckCheck, Coffee } from "lucide-react";
 import { useT } from "../../i18n";
-import { useProjectTemplateLibraryUi } from "../../store/project-template-library-ui";
 
 interface EmptyStateProps {
   onSelectSuggestion: (text: string) => void;
@@ -14,7 +8,6 @@ interface EmptyStateProps {
 
 export function EmptyState({ onSelectSuggestion }: EmptyStateProps) {
   const t = useT();
-  const openLibrary = useProjectTemplateLibraryUi((state) => state.openLibrary);
   const suggestions = [
     { Icon: BriefcaseBusiness, ...t.empty.suggestions.portfolio },
     { Icon: CheckCheck, ...t.empty.suggestions.tasks },
@@ -59,15 +52,6 @@ export function EmptyState({ onSelectSuggestion }: EmptyStateProps) {
             </Button>
           ))}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-auto justify-start gap-2 px-0 text-sm text-muted-foreground"
-          onClick={() => openLibrary()}
-        >
-          <LayoutTemplate size={16} aria-hidden="true" />
-          {t.commandPalette.actions.openTemplates}
-        </Button>
         <p className="text-xs leading-5 text-muted-foreground text-pretty">
           {t.empty.referenceHint}
         </p>

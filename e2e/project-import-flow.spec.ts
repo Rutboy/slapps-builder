@@ -14,7 +14,7 @@ async function openImport(
     .click();
 }
 
-test("imports a locally checked ZIP into a new conversation and downloads its deployment", async ({
+test("imports a locally checked ZIP into a new conversation and downloads its original source", async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -30,8 +30,6 @@ test("imports a locally checked ZIP into a new conversation and downloads its de
     const { useConversationStore: store } = await import(storePath);
     store.getState().replaceProject({
       files: { "index.html": "<h1>Original project</h1>" },
-      template: "static",
-      previewMode: "sandpack",
     });
     store
       .getState()
@@ -51,7 +49,7 @@ test("imports a locally checked ZIP into a new conversation and downloads its de
   const zip = new JSZip();
   zip.file(
     "demo/index.html",
-    '<!doctype html><html><body><h1>Imported site</h1><img src="/pixel.gif" alt="Pixel"></body></html>',
+    '<!doctype html><html><body><h1>Imported site</h1><img src="./public/pixel.gif" alt="Pixel"></body></html>',
   );
   zip.file("demo/public/pixel.gif", gif);
   await openImport(page);
@@ -74,7 +72,7 @@ test("imports a locally checked ZIP into a new conversation and downloads its de
   ).toHaveCount(0);
   await expect(
     page
-      .frameLocator(".sp-preview-iframe")
+      .frameLocator('iframe[title="Static preview"]')
       .getByRole("heading", { name: "Imported site" }),
   ).toBeVisible();
   const state = await page.evaluate(async (id) => {
@@ -100,79 +98,19 @@ test("imports a locally checked ZIP into a new conversation and downloads its de
   await page
     .getByRole("button", { name: "Download project", exact: true })
     .click();
-  await page
-    .getByRole("menuitem", { name: "Build static deployment ZIP", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Start build", exact: true }).click();
-  const save = page.getByRole("button", {
-    name: "Download deployment ZIP",
-    exact: true,
-  });
-  await expect(save).toBeEnabled();
   const downloaded = page.waitForEvent("download");
-  await save.click();
+  await page
+    .getByRole("menuitem", { name: "Download source", exact: true })
+    .click();
   const download = await downloaded;
-  expect(download.suggestedFilename()).toMatch(/^website\d+\.zip$/);
+  expect(download.suggestedFilename()).toBe("project.zip");
   const archive = await JSZip.loadAsync(
     await readFile((await download.path())!),
   );
   expect(await archive.file("index.html")!.async("string")).toContain(
     "Imported site",
   );
-  expect(await archive.file("pixel.gif")!.async("nodebuffer")).toEqual(gif);
-});
-
-test("imports an unsupported version into a separate code-only conversation", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await waitForAppReady(page);
-  const count = await page.evaluate(async () => {
-    const settingsPath = "/src/store/settings/index.ts";
-    const { useSettingsStore } = await import(settingsPath);
-    useSettingsStore.setState((state) => ({
-      system: { ...state.system, language: "en" },
-    }));
-    const storePath = "/src/store/conversation.ts";
-    const { useConversationStore: store } = await import(storePath);
-    return Object.keys(store.getState().conversations).length;
-  });
-  const zip = new JSZip();
-  zip.file("index.html", "<main>Unsupported</main>");
-  zip.file(
-    "package.json",
-    JSON.stringify({
-      devDependencies: { vite: "8.2.2" },
-      scripts: { dev: "vite" },
-    }),
+  expect(await archive.file("public/pixel.gif")!.async("nodebuffer")).toEqual(
+    gif,
   );
-  await openImport(page);
-  await page.locator('input[accept*="application/zip"]').setInputFiles({
-    name: "unsupported.zip",
-    mimeType: "application/zip",
-    buffer: await zip.generateAsync({ type: "nodebuffer" }),
-  });
-  await page.getByText("View details", { exact: true }).click();
-  await expect(page.getByText(/Vite 8.2.2 is outside/)).toBeVisible();
-  await page
-    .getByRole("button", { name: "Import project", exact: true })
-    .click();
-  await expect(
-    page.getByRole("dialog", { name: "Upload Project" }),
-  ).toHaveCount(0);
-  expect(
-    await page.evaluate(async () => {
-      const storePath = "/src/store/conversation.ts";
-      const { useConversationStore: store } = await import(storePath);
-      return Object.keys(store.getState().conversations).length;
-    }),
-  ).toBe(count + 1);
-  expect(
-    await page.evaluate(async () => {
-      const { useConversationStore: store } =
-        await import("/src/store/conversation.ts");
-      const state = store.getState();
-      return state.conversations[state.activeId!].previewMode;
-    }),
-  ).toBe("code-only");
 });
